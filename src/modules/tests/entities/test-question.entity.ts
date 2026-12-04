@@ -51,6 +51,23 @@ export class TestQuestion {
   @Column({ type: 'boolean', default: false })
   isConditional: boolean;
 
+  @ApiProperty({
+    description:
+      'Sync answers to this question to DevRev. Only applies when the test itself has syncToDevrev = true.',
+    default: true,
+  })
+  @Column({ type: 'boolean', default: true })
+  syncToDevrev: boolean;
+
+  /**
+   * The question's original position in the test, frozen the first time the
+   * test syncs to DevRev (it is part of the DevRev key Q{n}). Never changed
+   * afterwards; copied when the test is cloned. Not set through the API.
+   */
+  @ApiProperty({ required: false, nullable: true })
+  @Column({ type: 'integer', nullable: true })
+  devrevQuestionNumber: number | null;
+
   // Relations
   @ManyToOne(() => Test, test => test.questions)
   @JoinColumn({ name: 'testId' })

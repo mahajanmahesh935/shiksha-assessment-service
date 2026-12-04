@@ -27,6 +27,16 @@ export class QuestionToAddDto {
   @IsOptional()
   @IsBoolean()
   isCompulsory?: boolean;
+
+  @ApiProperty({
+    description:
+      'Sync answers to this question to DevRev (optional, default true). Only applies when the test has syncToDevrev = true.',
+    example: true,
+    required: false,
+  })
+  @IsOptional()
+  @IsBoolean()
+  syncToDevrev?: boolean;
 }
 
 export class AddQuestionsBulkDto {

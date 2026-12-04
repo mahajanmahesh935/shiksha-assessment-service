@@ -189,7 +189,8 @@ export class TestsController {
       addQuestionDto.sectionId, 
       addQuestionDto.questionId, 
       addQuestionDto.isCompulsory || false,
-      authContext
+      authContext,
+      addQuestionDto.syncToDevrev ?? true,
     );
     return { message: 'Question added to test successfully' };
   }

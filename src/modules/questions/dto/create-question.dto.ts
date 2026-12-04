@@ -314,6 +314,16 @@ export class CreateQuestionDto {
   isCompulsory?: boolean;
 
   @ApiPropertyOptional({
+    description:
+      'Sync answers to this question to DevRev (default true). Set on the test–question link, so it needs testId and ' +
+      'sectionId. Only applies when the test itself has syncToDevrev = true.',
+    example: true,
+  })
+  @IsOptional()
+  @IsBoolean()
+  syncToDevrev?: boolean;
+
+  @ApiPropertyOptional({
     description: 'ID of the parent question (for conditional questions)',
     example: 'q-123e4567-e89b-12d3-a456-426614174000'
   })

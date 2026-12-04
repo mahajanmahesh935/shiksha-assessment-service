@@ -247,6 +247,15 @@ export class Test {
   @Column({ type: 'text', nullable: true })
   aiAgentId: string;
 
+  @ApiProperty({
+    description:
+      'Sync learner submissions of this test to DevRev (alp_assignment / alp_assignment_response). ' +
+      'Each question can be excluded with its own syncToDevrev flag.',
+    default: false,
+  })
+  @Column({ type: 'boolean', default: false })
+  syncToDevrev: boolean;
+
   @CreateDateColumn({ type: 'timestamp with time zone' })
   createdAt: Date;
 

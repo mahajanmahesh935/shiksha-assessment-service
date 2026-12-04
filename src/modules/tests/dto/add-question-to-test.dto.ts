@@ -32,4 +32,13 @@ export class AddQuestionToTestDto {
   @IsOptional()
   @IsBoolean()
   isConditional?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'Sync answers to this question to DevRev (default true). Only applies when the test has syncToDevrev = true.',
+    example: true,
+  })
+  @IsOptional()
+  @IsBoolean()
+  syncToDevrev?: boolean;
 } 
