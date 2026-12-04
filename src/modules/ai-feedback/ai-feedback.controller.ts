@@ -69,8 +69,8 @@ export class AiFeedbackController {
   @ApiResponse({ status: 200, description: 'Event acknowledged' })
   async handleDevRevWebhook(@Body() body: any, @Req() req: any, @Res() res: Response): Promise<void> {
     this.logger.log(`[webhook] Incoming POST /ai-feedback/devrev/webhook`);
-    this.logger.log(`[webhook] Headers: ${JSON.stringify(req.headers, null, 2)}`);
-    this.logger.log(`[webhook] Raw body: ${JSON.stringify(body, null, 2)}`);
+    // Headers and body carry the signature and the AI feedback text: log only the shape.
+    this.logger.log(`[webhook] type=${body?.type ?? '?'}, keys: ${Object.keys(body || {}).join(', ')}`);
 
     // Signature verification — skip for verify handshake (DevRev sends challenge before secret is set)
     const incomingSignature = req.headers['x-devrev-signature'] as string;
@@ -94,8 +94,7 @@ export class AiFeedbackController {
     // DevRev verify handshake — must respond with raw { challenge } at top level
     // bypassing the global ApiResponseInterceptor which would wrap it
     if (body?.type === 'verify' && body?.verify?.challenge) {
-      this.logger.log(`[webhook] Verify challenge received: ${body.verify.challenge}`);
-      this.logger.log(`[webhook] Responding with: ${JSON.stringify({ challenge: body.verify.challenge })}`);
+      this.logger.log(`[webhook] Verify challenge received; answering it`);
       res.status(200).json({ challenge: body.verify.challenge });
       return;
     }

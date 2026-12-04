@@ -79,9 +79,7 @@ export class DevRevService {
     this.logger.log(
       `Executing DevRev async agent for job ${job.id}, session ${sessionObject}`,
     );
-    this.logger.log(
-      `DevRev request payload: ${JSON.stringify(payload, null, 2)}`,
-    );
+    // The payload holds the learner's answer and name: never log it.
 
     try {
       const response = await axios.post(
@@ -97,7 +95,7 @@ export class DevRevService {
       );
 
       this.logger.log(
-        `DevRev response [${response.status}]: ${JSON.stringify(response.data, null, 2)}`,
+        `DevRev accepted job ${job.id} [${response.status}], request ${response.data?.request_id || response.data?.id || '?'}`,
       );
 
       return {
@@ -106,11 +104,11 @@ export class DevRevService {
       };
     } catch (error) {
       if (axios.isAxiosError(error)) {
+        // DevRev's error message can echo the request (answers), so log only its type.
         this.logger.error(
-          `DevRev API error [${error.response?.status}]: ${JSON.stringify(error.response?.data, null, 2)}`,
-        );
-        this.logger.error(
-          `DevRev request that failed: ${JSON.stringify(payload, null, 2)}`,
+          `DevRev API error for job ${job.id} [${error.response?.status ?? error.code ?? 'no response'}]: ${
+            (error.response?.data as any)?.type ?? 'unknown'
+          }`,
         );
       }
       throw error;

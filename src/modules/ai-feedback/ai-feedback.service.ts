@@ -136,7 +136,7 @@ export class AiFeedbackService {
     await this.jobService.createJobsForAttempt(input);
 
     this.logger.log(
-      `AI feedback initiated for attempt ${attemptId} with ${answers.length} answers, rubricId=${rubricId}, learner=${learnerName}`,
+      `AI feedback initiated for attempt ${attemptId} with ${answers.length} answers, rubricId=${rubricId}`,
     );
   }
 

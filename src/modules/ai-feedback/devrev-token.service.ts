@@ -128,9 +128,7 @@ export class DevRevTokenService implements OnModuleInit {
       token_hint: 'Renewed Service Account Token',
     };
 
-    this.logger.log(
-      `Issuing new DevRev token. URL: ${this.baseUrl}/auth-tokens.create, body: ${JSON.stringify(requestBody)}`,
-    );
+    this.logger.log(`Issuing new DevRev token via ${this.baseUrl}/auth-tokens.create`);
 
     const response = await axios.post(
       `${this.baseUrl}/auth-tokens.create`,
@@ -144,9 +142,8 @@ export class DevRevTokenService implements OnModuleInit {
       },
     );
 
-    this.logger.log(
-      `DevRev auth-tokens.create response [${response.status}]: ${JSON.stringify(response.data)}`,
-    );
+    // The response holds the new token: log only the status.
+    this.logger.log(`DevRev auth-tokens.create responded [${response.status}]`);
 
     const token =
       response.data?.access_token ??
@@ -155,7 +152,7 @@ export class DevRevTokenService implements OnModuleInit {
 
     if (!token || typeof token !== 'string') {
       throw new Error(
-        `Unexpected token response shape: ${JSON.stringify(response.data)}`,
+        `Unexpected token response shape (keys: ${Object.keys(response.data ?? {}).join(', ')})`,
       );
     }
 
