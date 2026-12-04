@@ -8,15 +8,13 @@ import {
   ParseUUIDPipe,
   Post,
   Query,
-  UseGuards,
 } from '@nestjs/common';
-import { ApiHeader, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { InjectRepository } from '@nestjs/typeorm';
 import { IsBoolean, IsOptional, IsUUID } from 'class-validator';
 import { Repository } from 'typeorm';
 import { AssignmentSourceLoader } from './assignment-source.loader';
 import { DevRevRecordService } from './devrev-record.service';
-import { ADMIN_KEY_HEADER, DevRevSyncAdminGuard } from './devrev-sync-admin.guard';
 import { DevRevSyncQueue } from './devrev-sync.queue';
 import { DevRevSync, DevRevSyncStatus } from './entities/devrev-sync.entity';
 
@@ -41,13 +39,11 @@ export class DevRevBackfillDto {
 }
 
 /**
- * Admin endpoints for the DevRev sync. All need the x-devrev-sync-key header
- * (DevRevSyncAdminGuard). Every endpoint except status answers 409 while the
- * sync is not running.
+ * Admin endpoints for the DevRev sync. Authentication and authorisation are
+ * done by the middleware in front of this service, as for every other route.
+ * Every endpoint except status answers 409 while the sync is not running.
  */
 @ApiTags('DevRev Sync')
-@ApiHeader({ name: ADMIN_KEY_HEADER, required: true, description: 'DEVREV_SYNC_ADMIN_KEY' })
-@UseGuards(DevRevSyncAdminGuard)
 @Controller('devrev-sync')
 export class DevRevSyncController {
   constructor(

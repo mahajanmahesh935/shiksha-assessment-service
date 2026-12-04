@@ -49,9 +49,6 @@ export class DevRevSyncConfig {
   /** Cohort IDs to sync during a phased rollout. Empty = all cohorts. */
   readonly cohortAllowlist: Set<string>;
 
-  /** Shared secret for the admin endpoints; they are refused while it is empty. */
-  readonly adminKey: string;
-
   /** LMS base URL, for GET /internal/tests/:testId/context. */
   readonly lmsServiceUrl: string;
   /** Sent to the LMS as x-internal-token, if set. */
@@ -98,7 +95,6 @@ export class DevRevSyncConfig {
     this.aiReviewDelayMs = int('DEVREV_SYNC_AI_REVIEW_DELAY_MS', 30000);
 
     this.cohortAllowlist = list('DEVREV_SYNC_COHORT_ALLOWLIST');
-    this.adminKey = get('DEVREV_SYNC_ADMIN_KEY');
 
     this.lmsServiceUrl = get('LMS_SERVICE_URL').replace(/\/+$/, '');
     this.lmsInternalToken = get('LMS_INTERNAL_TOKEN');

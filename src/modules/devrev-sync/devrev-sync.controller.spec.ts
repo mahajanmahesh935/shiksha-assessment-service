@@ -1,41 +1,10 @@
 import 'reflect-metadata';
-import { ConflictException, ForbiddenException, UnauthorizedException } from '@nestjs/common';
+import { ConflictException } from '@nestjs/common';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
-import { GUARDS_METADATA } from '@nestjs/common/constants';
-import { DevRevSyncAdminGuard, ADMIN_KEY_HEADER } from './devrev-sync-admin.guard';
 import { DevRevBackfillDto, DevRevResyncDto, DevRevSyncController } from './devrev-sync.controller';
 
 const uuid = '0b0e5c1a-1111-4a2b-9c3d-0123456789ab';
-
-const contextWith = (headers: Record<string, unknown>) =>
-  ({ switchToHttp: () => ({ getRequest: () => ({ headers }) }) }) as any;
-
-describe('DevRevSyncAdminGuard', () => {
-  const guard = (adminKey: string) => new DevRevSyncAdminGuard({ adminKey } as any);
-
-  it('refuses everything while no admin key is configured', () => {
-    expect(() => guard('').canActivate(contextWith({ [ADMIN_KEY_HEADER]: '' }))).toThrow(ForbiddenException);
-    expect(() => guard('').canActivate(contextWith({ [ADMIN_KEY_HEADER]: 'anything' }))).toThrow(
-      ForbiddenException,
-    );
-  });
-
-  it('needs the header, with the right key', () => {
-    const g = guard('s3cret-key');
-    expect(() => g.canActivate(contextWith({}))).toThrow(UnauthorizedException);
-    expect(() => g.canActivate(contextWith({ [ADMIN_KEY_HEADER]: ['s3cret-key'] }))).toThrow(UnauthorizedException);
-    expect(() => g.canActivate(contextWith({ [ADMIN_KEY_HEADER]: 's3cret-ke' }))).toThrow(UnauthorizedException);
-    expect(() => g.canActivate(contextWith({ [ADMIN_KEY_HEADER]: 's3cret-key-longer' }))).toThrow(
-      UnauthorizedException,
-    );
-    expect(g.canActivate(contextWith({ [ADMIN_KEY_HEADER]: 's3cret-key' }))).toBe(true);
-  });
-
-  it('guards the whole controller', () => {
-    expect(Reflect.getMetadata(GUARDS_METADATA, DevRevSyncController)).toContain(DevRevSyncAdminGuard);
-  });
-});
 
 describe('DevRevSyncController', () => {
   const invalid = async (cls: any, plain: object) =>

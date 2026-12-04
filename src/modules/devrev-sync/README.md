@@ -95,7 +95,6 @@ These were not answered explicitly. The recommended defaults were applied; revis
 |---|---|---|
 | 5 | Stable question numbers | Stored in `testQuestions.devrevQuestionNumber`, set on first sync, copied on clone. |
 | 6 | Edits after submitting | An AI review counts only if `aiGeneratedAt >= attempt.submittedAt`. Assignment `ai_score` / `ai_feedback` need every answered synced question to have a current `COMPLETED` review; a response gets its own score as soon as its review is current. Turn off the flag for questions that are never AI-reviewed (e.g. file uploads), or the assignment never gets an `ai_score`. |
-| 7 | Admin auth | `x-devrev-sync-key` header checked against `DEVREV_SYNC_ADMIN_KEY` (constant-time). Endpoints answer 403 while it is unset. |
 | 8 | LMS endpoint | Sends `x-internal-token: LMS_INTERNAL_TOKEN` plus `tenantid` / `organisationid`, and expects `isFinalAssessment`. Final assessments are skipped. |
 
 Child (conditional) questions get their own response with their own number.
@@ -111,7 +110,6 @@ Child (conditional) questions get their own response with their own number.
 | `DEVREV_SYNC_BASE_URL` | `https://api.devrev.ai` | Public API. A URL ending in `/internal` is refused. |
 | `DEVREV_SYNC_API_TOKEN` | — | Separate from `DEVREV_API_TOKEN` (the AI agent's bootstrap token). Needed unless dry-run. |
 | `DEVREV_SYNC_CREATE_PARENTS` | `false` | Create missing Rev User / cohort / enrollment stubs. |
-| `DEVREV_SYNC_ADMIN_KEY` | empty (endpoints off) | Shared key for the admin endpoints. |
 | `DEVREV_SYNC_CONCURRENCY` / `_RATE_PER_SEC` / `_MAX_ATTEMPTS` / `_TIMEOUT_MS` | 2 / 5 / 5 / 15000 | |
 | `DEVREV_SYNC_DRAFT_DEBOUNCE_MS` / `_AI_REVIEW_DELAY_MS` | 60000 / 30000 | |
 | `LMS_SERVICE_URL`, `LMS_INTERNAL_TOKEN` | — | For the context endpoint. |
@@ -123,8 +121,9 @@ The queue is named `devrev-sync-assessment-service`.
 
 ## Admin endpoints
 
-All need the header `x-devrev-sync-key: $DEVREV_SYNC_ADMIN_KEY`. Every endpoint except
-`status` answers 409 while the sync isn't running.
+Authentication and authorisation are done by the middleware in front of this
+service, as for every other route; these endpoints have no guard of their own.
+Every endpoint except `status` answers 409 while the sync isn't running.
 
 | Endpoint | |
 |---|---|
