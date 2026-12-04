@@ -1,4 +1,5 @@
-import { Injectable, NotFoundException, BadRequestException, Logger } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, Logger, Optional } from '@nestjs/common';
+import { DevRevSyncQueue } from '../devrev-sync/devrev-sync.queue';
 import { InjectRepository, InjectDataSource } from '@nestjs/typeorm';
 import { Repository, Like, Between, In, Not, FindOptionsWhere, DataSource, IsNull } from 'typeorm';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
@@ -58,6 +59,7 @@ export class TestsService {
     private readonly configService: ConfigService,
     private readonly cacheService: CacheService,
     private readonly cacheConfig: CacheConfigService,
+    @Optional() private readonly devRevSync?: DevRevSyncQueue,
   ) {}
 
   /**
@@ -494,6 +496,7 @@ export class TestsService {
 
   async update(id: string, updateTestDto: UpdateTestDto, authContext: AuthContext): Promise<Test> {
     const test = await this.findOne(id, authContext);
+    const wasSyncedToDevrev = test.syncToDevrev === true;
 
     Object.assign(test, {
       ...updateTestDto,
@@ -501,6 +504,11 @@ export class TestsService {
     });
 
     const updatedTest = await this.testRepository.save(test);
+
+    // DevRev sync: re-sync every learner with an attempt when the test flag changes.
+    if (updateTestDto.syncToDevrev !== undefined && updateTestDto.syncToDevrev !== wasSyncedToDevrev) {
+      this.devRevSync?.flagChanged(id, { what: 'test syncToDevrev', nowOn: updateTestDto.syncToDevrev });
+    }
 
     // Invalidate cache for this test hierarchy
     await this.invalidateTestHierarchyCache(id, authContext.tenantId, authContext.organisationId);

@@ -15,7 +15,8 @@ function setup(opts: { running?: boolean; flag?: boolean | null; addFails?: bool
     userIdsWithAttempts: jest.fn().mockResolvedValue(['u1', 'u2', 'u1']),
   };
   const sync = { syncLearnerTest: jest.fn() };
-  const queue = new DevRevSyncQueue(testConfig(), {} as any, sync as any, loader as any);
+  const records = { countSynced: jest.fn().mockResolvedValue(3) };
+  const queue = new DevRevSyncQueue(testConfig(), {} as any, sync as any, loader as any, records as any);
   const bull = {
     add: jest.fn(async () => {
       if (opts.addFails) throw new Error('Redis connection lost');
@@ -24,7 +25,7 @@ function setup(opts: { running?: boolean; flag?: boolean | null; addFails?: bool
     addBulk: jest.fn(async () => []),
   };
   if (opts.running !== false) (queue as any).queue = bull;
-  return { queue, bull, loader, sync };
+  return { queue, bull, loader, sync, records };
 }
 
 const dedup = { id: 'asmt:u1:t1', replace: true, keepLastIfActive: true };
@@ -98,12 +99,14 @@ describe('DevRevSyncQueue hooks', () => {
   });
 
   it('a flag change queues every learner with an attempt once, now', async () => {
-    const { queue, bull } = setup();
-    const synced = jest.fn().mockResolvedValue(3);
-    queue.flagChanged('t1', { what: 'test flag', nowOn: false, syncedRecords: synced });
+    const { queue, bull, records } = setup();
+    const warnings: string[] = [];
+    (Logger.prototype.warn as jest.Mock).mockImplementation((m: any) => void warnings.push(String(m)));
+    queue.flagChanged('t1', { what: 'question q2 flag', nowOn: false, questionId: 'q2' });
     await flush();
     await flush();
-    expect(synced).toHaveBeenCalled();
+    expect(records.countSynced).toHaveBeenCalledWith('t1', 'q2');
+    expect(warnings.join()).toMatch(/3 record\(s\) already in DevRev stay there/);
     const jobs = (bull.addBulk.mock.calls[0] as any)[0];
     expect(jobs.map((j: any) => j.data)).toEqual([
       { userId: 'u1', testId: 't1' },

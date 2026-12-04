@@ -174,3 +174,54 @@ describe('DevRev sync flags: cloneTest', () => {
     ]);
   });
 });
+
+describe('DevRev sync flags: re-sync on change', () => {
+  const auth = { userId: 'admin', tenantId: 't', organisationId: 'o' } as any;
+
+  function testsService(current: boolean) {
+    const svc = Object.create(TestsService.prototype) as any;
+    svc.findOne = jest.fn().mockResolvedValue({ testId: 't1', syncToDevrev: current });
+    svc.testRepository = { save: jest.fn(async (t) => t) };
+    svc.invalidateTestHierarchyCache = jest.fn();
+    svc.invalidateTestsListCache = jest.fn();
+    svc.devRevSync = { flagChanged: jest.fn() };
+    return svc;
+  }
+
+  it('turning the test flag on or off queues a re-sync of the test', async () => {
+    const on = testsService(false);
+    await on.update('t1', { syncToDevrev: true }, auth);
+    expect(on.devRevSync.flagChanged).toHaveBeenCalledWith('t1', { what: 'test syncToDevrev', nowOn: true });
+
+    const off = testsService(true);
+    await off.update('t1', { syncToDevrev: false }, auth);
+    expect(off.devRevSync.flagChanged).toHaveBeenCalledWith('t1', { what: 'test syncToDevrev', nowOn: false });
+  });
+
+  it('an update that leaves the flag alone queues nothing', async () => {
+    const same = testsService(true);
+    await same.update('t1', { syncToDevrev: true }, auth);
+    await same.update('t1', { title: 'New title' }, auth);
+    expect(same.devRevSync.flagChanged).not.toHaveBeenCalled();
+  });
+
+  it('changing a question flag queues a re-sync of its test; setting the same value does not', async () => {
+    const svc = Object.create(QuestionsService.prototype) as any;
+    svc.devRevSync = { flagChanged: jest.fn() };
+    svc.testQuestionRepository = {
+      findOne: jest.fn().mockResolvedValue({ questionId: 'q1', testId: 't1', sectionId: 's1', syncToDevrev: true }),
+      save: jest.fn(async (l) => l),
+    };
+    await svc.applyLinkSyncFlag('q1', 't1', 's1', false, auth);
+    expect(svc.devRevSync.flagChanged).toHaveBeenCalledWith('t1', {
+      what: 'question q1 syncToDevrev',
+      nowOn: false,
+      questionId: 'q1',
+    });
+
+    svc.devRevSync.flagChanged.mockClear();
+    svc.testQuestionRepository.findOne.mockResolvedValue({ syncToDevrev: false });
+    await svc.applyLinkSyncFlag('q1', 't1', 's1', false, auth);
+    expect(svc.devRevSync.flagChanged).not.toHaveBeenCalled();
+  });
+});

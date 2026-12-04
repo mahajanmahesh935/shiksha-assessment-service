@@ -5,6 +5,7 @@ import { DevRevApiError } from './devrev.client';
 import { DevRevSyncConfig } from './devrev-sync.config';
 import { AssignmentSyncService, SyncOutcome } from './assignment-sync.service';
 import { AssignmentSourceLoader } from './assignment-source.loader';
+import { DevRevRecordService } from './devrev-record.service';
 
 /** Named per service so a Redis shared with the user/LMS queues never mixes jobs. */
 export const DEVREV_SYNC_QUEUE = 'devrev-sync-assessment-service';
@@ -56,6 +57,7 @@ export class DevRevSyncQueue implements OnModuleInit, OnModuleDestroy {
     private readonly configService: ConfigService,
     private readonly sync: AssignmentSyncService,
     private readonly loader: AssignmentSourceLoader,
+    private readonly records: DevRevRecordService,
   ) {}
 
   onModuleInit(): void {
@@ -152,11 +154,11 @@ export class DevRevSyncQueue implements OnModuleInit, OnModuleDestroy {
    * attempt on the test, now. Records already in DevRev for something now
    * excluded stay there (deletions are out of scope); that is logged.
    */
-  flagChanged(testId: string, change: { what: string; nowOn: boolean; syncedRecords?: () => Promise<number> }): void {
+  flagChanged(testId: string, change: { what: string; nowOn: boolean; questionId?: string }): void {
     if (!this.queue || !testId) return;
     (async () => {
-      if (!change.nowOn && change.syncedRecords) {
-        const remaining = await change.syncedRecords();
+      if (!change.nowOn) {
+        const remaining = await this.records.countSynced(testId, change.questionId);
         if (remaining > 0) {
           this.logger.warn(
             `test ${testId}: ${change.what} turned off; ${remaining} record(s) already in DevRev stay there (deletions are not synced)`,

@@ -1,4 +1,5 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, Optional } from '@nestjs/common';
+import { DevRevSyncQueue } from '../devrev-sync/devrev-sync.queue';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, QueryRunner, IsNull, Not, In } from 'typeorm';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
@@ -48,6 +49,7 @@ export class QuestionsService {
     private readonly testsService: TestsService,
     private readonly dataSource: DataSource,
     private readonly orderingService: OrderingService,
+    @Optional() private readonly devRevSync?: DevRevSyncQueue,
   ) {}
 
   /**
@@ -571,7 +573,7 @@ export class QuestionsService {
 
     // Update the DevRev sync flag on this test–question link
     if (syncToDevrev !== undefined && testId && sectionId) {
-      await this.updateLinkSyncFlag(id, testId, sectionId, syncToDevrev, authContext);
+      await this.applyLinkSyncFlag(id, testId, sectionId, syncToDevrev, authContext);
     }
 
     // Update isCompulsory in TestQuestion if provided
@@ -652,6 +654,27 @@ export class QuestionsService {
    * @param isConditional - Whether the question is conditional
    * @param authContext - Authentication context
    */
+  /**
+   * Sets syncToDevrev on one test–question link and, if it changed, queues a
+   * DevRev re-sync of every learner with an attempt on that test.
+   */
+  async applyLinkSyncFlag(
+    questionId: string,
+    testId: string,
+    sectionId: string,
+    syncToDevrev: boolean,
+    authContext: AuthContext,
+  ): Promise<void> {
+    const previous = await this.updateLinkSyncFlag(questionId, testId, sectionId, syncToDevrev, authContext);
+    if (previous !== null) {
+      this.devRevSync?.flagChanged(testId, {
+        what: `question ${questionId} syncToDevrev`,
+        nowOn: syncToDevrev,
+        questionId,
+      });
+    }
+  }
+
   /**
    * Sets syncToDevrev on one test–question link. Returns the previous value, or
    * null when nothing changed.
