@@ -11,6 +11,8 @@ import { DevRevClient } from './devrev.client';
 import { DevRevRecordService } from './devrev-record.service';
 import { DevRevSyncConfig } from './devrev-sync.config';
 import { DevRevSyncQueue } from './devrev-sync.queue';
+import { DevRevSyncController } from './devrev-sync.controller';
+import { DevRevSyncAdminGuard } from './devrev-sync-admin.guard';
 import { DevRevSync } from './entities/devrev-sync.entity';
 import { LmsTestContextProvider, TestContextProvider } from './test-context.provider';
 
@@ -29,8 +31,10 @@ import { LmsTestContextProvider, TestContextProvider } from './test-context.prov
     CacheModule,
     TypeOrmModule.forFeature([DevRevSync, Test, TestAttempt, TestUserAnswer]),
   ],
+  controllers: [DevRevSyncController],
   providers: [
     DevRevSyncConfig,
+    DevRevSyncAdminGuard,
     DevRevClient,
     DevRevRecordService,
     AssignmentSourceLoader,
