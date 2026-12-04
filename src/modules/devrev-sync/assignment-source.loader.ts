@@ -141,6 +141,12 @@ export class AssignmentSourceLoader {
     }));
   }
 
+  /** The test's syncToDevrev flag, or null if the test doesn't exist. */
+  async testSyncFlag(testId: string): Promise<boolean | null> {
+    const test = await this.testRepository.findOne({ where: { testId }, select: ['testId', 'syncToDevrev'] });
+    return test ? test.syncToDevrev === true : null;
+  }
+
   /** Learners with at least one attempt on the test (for re-syncs after a flag change). */
   async userIdsWithAttempts(testId: string): Promise<string[]> {
     const rows = await this.attemptRepository

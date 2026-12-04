@@ -74,22 +74,6 @@ describe('DevRevRecordService', () => {
     expect(client.post.mock.calls[0][1]).not.toHaveProperty('title');
   });
 
-  it('force re-sends an unchanged payload', async () => {
-    client.post.mockResolvedValue({ id: 'don:a1' });
-    repo.rows.push({
-      leafType: DevRevLeafType.ALP_ASSIGNMENT,
-      externalId: 'u:c:t',
-      devrevId: 'don:a1',
-      status: DevRevSyncStatus.SYNCED,
-      payloadHash: 'whatever',
-    } as DevRevSync);
-    const svc = service();
-    await svc.upsertCustomObject(upsert);
-    client.post.mockClear();
-    await svc.upsertCustomObject({ ...upsert, force: true });
-    expect(client.post).toHaveBeenCalledWith('custom-objects.update', expect.anything());
-  });
-
   it('a 409 on create finds the record and updates it', async () => {
     let lists = 0;
     client.post.mockImplementation(async (endpoint: string) => {

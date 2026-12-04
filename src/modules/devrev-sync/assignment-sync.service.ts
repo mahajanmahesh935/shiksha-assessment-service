@@ -38,7 +38,7 @@ export class AssignmentSyncService {
     private readonly records: DevRevRecordService,
   ) {}
 
-  async syncLearnerTest(userId: string, testId: string, opts: { force?: boolean } = {}): Promise<SyncOutcome> {
+  async syncLearnerTest(userId: string, testId: string): Promise<SyncOutcome> {
     const skip = (reason: string): SyncOutcome => {
       this.logger.log(`asmt:${userId}:${testId} skipped: ${reason}`);
       return { status: 'skipped', reason };
@@ -110,7 +110,6 @@ export class AssignmentSyncService {
       userId,
       cohortId,
       testId,
-      force: opts.force,
     });
 
     let responsesChanged = 0;
@@ -125,7 +124,6 @@ export class AssignmentSyncService {
         cohortId,
         testId,
         questionId: draft.questionId,
-        force: opts.force,
       });
       if (!response.unchanged) responsesChanged++;
     }

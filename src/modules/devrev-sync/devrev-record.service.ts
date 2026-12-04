@@ -24,8 +24,6 @@ export interface CustomObjectUpsert {
   cohortId: string | null;
   testId: string | null;
   questionId?: string | null;
-  /** Re-send even if the payload hash is unchanged (admin resync). */
-  force?: boolean;
 }
 
 /** A record written (or found) in DevRev: its row and DevRev ID. */
@@ -93,7 +91,7 @@ export class DevRevRecordService {
 
     const customFields = toCustomFields(input.fields);
     const hash = payloadHash({ customFields });
-    if (!input.force && this.isUnchanged(row, hash)) {
+    if (this.isUnchanged(row, hash)) {
       return { row, devrevId: row.devrevId!, unchanged: true };
     }
 
@@ -234,6 +232,18 @@ export class DevRevRecordService {
     row.attempts = (row.attempts ?? 0) + 1;
     row.lastError = reason.slice(0, 2000);
     await this.syncRepository.save(row);
+  }
+
+  /**
+   * Clears the stored payload hashes of a test's records (one learner's, or
+   * everyone's), so the next sync re-sends them in full.
+   */
+  async markForResync(testId: string, userId?: string): Promise<number> {
+    const result = await this.syncRepository.update(
+      { testId, leafType: In(OWN_LEAF_TYPES), ...(userId ? { userId } : {}) },
+      { payloadHash: null, status: DevRevSyncStatus.PENDING },
+    );
+    return result.affected ?? 0;
   }
 
   /** Count of this service's records already in DevRev for a test (and question). */

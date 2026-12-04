@@ -3,7 +3,9 @@ import {
   NotFoundException,
   BadRequestException,
   Logger,
+  Optional,
 } from "@nestjs/common";
+import { DevRevSyncQueue } from "../devrev-sync/devrev-sync.queue";
 import { InjectRepository } from "@nestjs/typeorm";
 import { Repository, In, Not, DataSource } from "typeorm";
 import { ConfigService } from "@nestjs/config";
@@ -72,6 +74,7 @@ export class AttemptsService {
     private readonly questionPoolService: QuestionPoolService,
     private readonly configService: ConfigService,
     private readonly aiFeedbackService: AiFeedbackService,
+    @Optional() private readonly devRevSync?: DevRevSyncQueue,
   ) {}
 
   async startAttempt(
@@ -1302,6 +1305,9 @@ export class AttemptsService {
       // Commit the transaction
       await queryRunner.commitTransaction();
 
+      // DevRev sync (flagged tests only): queued, debounced, never throws.
+      this.devRevSync?.answerSaved(attempt.userId, attempt.testId, test.syncToDevrev);
+
       return { message: "Answers submitted successfully" };
     } catch (error) {
       // Rollback the transaction on error
@@ -1719,6 +1725,9 @@ export class AttemptsService {
 
     const savedAttempt = await this.attemptRepository.save(attempt);
 
+    // DevRev sync (flagged tests only): queued now, never throws.
+    this.devRevSync?.attemptSubmitted(savedAttempt.userId, savedAttempt.testId, test.syncToDevrev);
+
     // OPTIMIZATION: Make plugin event non-blocking (fire and forget)
     // This prevents blocking on plugin service, improving response time by 10-30%
     this.triggerPluginEvent(
@@ -1900,6 +1909,9 @@ export class AttemptsService {
     }
 
     const savedAttempt = await this.attemptRepository.save(attempt);
+
+    // DevRev sync (flagged tests only): queued now, never throws.
+    this.devRevSync?.reviewerScored(savedAttempt.userId, savedAttempt.testId, test.syncToDevrev);
 
     // Trigger plugin event
     await this.triggerPluginEvent(
@@ -3158,6 +3170,9 @@ export class AttemptsService {
 
     // Save attempt locally only after successful LMS update
     const savedAttempt = await this.attemptRepository.save(attempt);
+
+    // DevRev sync (flagged tests only): queued now, never throws.
+    this.devRevSync?.reviewerScored(savedAttempt.userId, savedAttempt.testId, test.syncToDevrev);
 
     return savedAttempt;
   }

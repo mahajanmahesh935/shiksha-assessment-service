@@ -1,5 +1,6 @@
 import { Processor, WorkerHost, OnWorkerEvent } from '@nestjs/bullmq';
-import { Logger, Inject } from '@nestjs/common';
+import { Logger, Inject, Optional } from '@nestjs/common';
+import { DevRevSyncQueue } from '../devrev-sync/devrev-sync.queue';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Cache } from 'cache-manager';
 import { Job, UnrecoverableError } from 'bullmq';
@@ -56,6 +57,7 @@ export class AiFeedbackProcessor extends WorkerHost {
     private readonly devRevService: DevRevService,
     private readonly jobService: AiFeedbackJobService,
     @Inject(CACHE_MANAGER) private readonly cacheManager: Cache,
+    @Optional() private readonly devRevSync?: DevRevSyncQueue,
   ) {
     super();
   }
@@ -151,6 +153,9 @@ export class AiFeedbackProcessor extends WorkerHost {
       } as any);
 
       await this.answerRepository.update(queueJob.data.attemptAnsId, { aiReviewStatus: 'FAILED' });
+
+      // DevRev sync (flagged tests only): queued with a short delay, never throws.
+      this.devRevSync?.aiReviewFinished(queueJob.data.attemptId, 'failed');
     } else {
       this.logger.warn(
         `[processor] Job ${jobId} failed attempt #${queueJob.attemptsMade} — will retry: ${err?.message}`,

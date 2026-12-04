@@ -120,10 +120,4 @@ describe('AssignmentSyncService', () => {
     );
     expect(records.upsertCustomObject).not.toHaveBeenCalled();
   });
-
-  it('passes force through for admin resyncs', async () => {
-    const { service, records } = setup();
-    await service.syncLearnerTest('u1', 't1', { force: true });
-    expect(records.upsertCustomObject.mock.calls.every((c) => c[0].force === true)).toBe(true);
-  });
 });
