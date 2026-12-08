@@ -32,8 +32,7 @@ until `DEVREV_SYNC_DRY_RUN=false`.
 - **Turning a flag off** leaves the records already in DevRev where they are (deletions are
   not synced) and logs how many remain.
 - **Any flag change** re-queues every learner with an attempt on the test.
-- **Skipped:** non-`PLAIN` tests, tests with no LMS context, final assessments, and
-  cohorts outside `DEVREV_SYNC_COHORT_ALLOWLIST`.
+- **Skipped:** non-`PLAIN` tests, tests with no LMS context, and final assessments.
 
 ## Triggers
 
@@ -54,10 +53,12 @@ Hooks only queue work. They are never awaited and never throw into the learner's
 
 ## One job
 
-1. Check the switches and the test flag. Load the test, its questions, the latest attempt
+1. Check `DEVREV_SYNC_ENABLED` and the test flag. Load the test, its questions, the latest attempt
    and its answers.
-2. Get the LMS context: `GET {LMS_SERVICE_URL}/internal/tests/:testId/context` →
-   `{cohortId, week, moduleTitle, isFinalAssessment}`. Cached 1 h; a 404 is cached 5 min.
+2. Get the LMS context: `GET {LMS_SERVICE_URL}/lessons/test/:testId/context` →
+   `{cohortId, moduleId, moduleTitle, isFinalAssessment, …}`. Cached 1 h; a 404 is cached 5 min.
+   The call is internal (service to service), so it sends only the `tenantid` and
+   `organisationid` headers.
 3. Resolve the parents:
    - Rev User by `external_ref = userId`;
    - `aspire_cohort` by `tnt__external_id = cohortId`;
@@ -79,6 +80,8 @@ questions are excluded.
 
 **Field rules:**
 - `assignment_name` is the title without trailing ` (Copy)`.
+- `module_id` / `module_title` are the LMS module (shown to learners as the week/unit).
+  `week` is a deleted field and is never sent.
 - `assignment_code` is left out, because clones keep no link to their source test.
 - `question_count` and `questions_answered` count top-level, non-archived, synced questions.
 - `submitted_at` is left out for drafts.
@@ -95,7 +98,7 @@ These were not answered explicitly. The recommended defaults were applied; revis
 |---|---|---|
 | 5 | Stable question numbers | Stored in `testQuestions.devrevQuestionNumber`, set on first sync, copied on clone. |
 | 6 | Edits after submitting | An AI review counts only if `aiGeneratedAt >= attempt.submittedAt`. Assignment `ai_score` / `ai_feedback` need every answered synced question to have a current `COMPLETED` review; a response gets its own score as soon as its review is current. Turn off the flag for questions that are never AI-reviewed (e.g. file uploads), or the assignment never gets an `ai_score`. |
-| 8 | LMS endpoint | Sends `x-internal-token: LMS_INTERNAL_TOKEN` plus `tenantid` / `organisationid`, and expects `isFinalAssessment`. Final assessments are skipped. |
+| 8 | LMS endpoint | Expects `isFinalAssessment`. Final assessments are skipped. |
 
 Child (conditional) questions get their own response with their own number.
 
@@ -104,17 +107,14 @@ Child (conditional) questions get their own response with their own number.
 | Variable | Default | |
 |---|---|---|
 | `DEVREV_SYNC_ENABLED` | `false` | Master switch. Nothing connects to Redis while off. |
-| `DEVREV_SYNC_ASSIGNMENT` | `true` | Switch for this sync. |
 | `DEVREV_SYNC_DRY_RUN` | `true` | Logs redacted payloads; writes nothing to DevRev or `DevRevSync`. |
-| `DEVREV_SYNC_COHORT_ALLOWLIST` | empty (all) | Comma-separated cohort IDs. Start with one test cohort. |
-| `DEVREV_SYNC_BASE_URL` | `https://api.devrev.ai` | Public API. A URL ending in `/internal` is refused. |
-| `DEVREV_SYNC_API_TOKEN` | — | Separate from `DEVREV_API_TOKEN` (the AI agent's bootstrap token). Needed unless dry-run. |
+| `DEVREV_BASE_URL` | `https://api.devrev.ai` | Shared with the AI agent. A trailing `/internal` is dropped, so the sync uses the public API. |
+| `DEVREV_API_TOKEN` (or `DEVREV_TOKEN`) | — | Shared with the AI agent (its bootstrap token). Needed unless dry-run. |
 | `DEVREV_SYNC_CREATE_PARENTS` | `false` | Create missing Rev User / cohort / enrollment stubs. |
 | `DEVREV_SYNC_CONCURRENCY` / `_RATE_PER_SEC` / `_MAX_ATTEMPTS` / `_TIMEOUT_MS` | 2 / 5 / 5 / 15000 | |
-| `DEVREV_SYNC_DRAFT_DEBOUNCE_MS` / `_AI_REVIEW_DELAY_MS` | 60000 / 30000 | |
-| `LMS_SERVICE_URL`, `LMS_INTERNAL_TOKEN` | — | For the context endpoint. |
+| `DEVREV_SYNC_DEBOUNCE_MS` / `DEVREV_SYNC_AI_REVIEW_DELAY_MS` | 60000 / 30000 | Draft-save debounce / wait after an AI review. |
+| `LMS_SERVICE_URL` | — | Existing variable, e.g. `http://localhost:4002/lms-service/v1`. For the context endpoint. Unset → nothing syncs (no cohort context). |
 | `DEVREV_SYNC_TEST_CONTEXT_CACHE_SECONDS` | 3600 | |
-| `DEVREV_SYNC_TEST_CONTEXT_MAP` | — | JSON `{"<testId>": {"cohortId", "week", "moduleTitle", "isFinalAssessment"}}`, checked before the LMS. For dry runs, or until the LMS endpoint exists. |
 
 Redis comes from the existing `REDIS_HOST` / `REDIS_PORT` / `REDIS_PASSWORD` / `REDIS_DB`.
 The queue is named `devrev-sync-assessment-service`.
@@ -153,17 +153,20 @@ Every endpoint except `status` answers 409 while the sync isn't running.
 ## Rollout
 
 1. Run the DDL.
-2. Deploy with `DEVREV_SYNC_ENABLED=true`, `DEVREV_SYNC_DRY_RUN=true`, and the allowlist set to
-   one test cohort. Set `DEVREV_SYNC_TEST_CONTEXT_MAP` if the LMS endpoint isn't live.
-3. Flag one test; exclude one question. Submit as a learner and check the dry-run log.
+2. Deploy the LMS with `GET /lessons/test/:testId/context`, then this service with
+   `DEVREV_SYNC_ENABLED=true` and `DEVREV_SYNC_DRY_RUN=true`.
+3. Flag one test (`syncToDevrev`) in one cohort; exclude one question. Submit as a learner and
+   check the dry-run log. Only flagged tests sync, so the test flag controls the rollout.
 4. Run the user service's sync for that cohort so the parents exist, then set
    `DEVREV_SYNC_DRY_RUN=false`. Check `GET /devrev-sync/status` and the records in DevRev.
-5. Widen the allowlist.
+5. Flag more tests.
 
 ## Pending
 
-- **The LMS endpoint `GET /internal/tests/:testId/context` doesn't exist yet.** It is out of
-  scope here (no LMS changes). Until it exists, use `DEVREV_SYNC_TEST_CONTEXT_MAP`.
+- **The LMS endpoint `GET /lessons/test/:testId/context` must be deployed first.** Without
+  it every job is skipped with "no cohort context".
+- **`alp_assignment` schema:** `week` moved to `deleted_fields`; `module_id` and `module_title`
+  were added. The copies in the LMS and User Service `docs/devrev/schemas` need the same file.
 - **The loader's SQL has no unit tests.** It is exercised by the dry run against a real database.
 
 ## Tests

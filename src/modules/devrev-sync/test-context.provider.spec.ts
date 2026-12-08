@@ -13,7 +13,7 @@ describe('LmsTestContextProvider', () => {
 
   const provider = (env: Record<string, string> = {}) =>
     new LmsTestContextProvider(
-      testConfig({ LMS_SERVICE_URL: 'http://lms/', LMS_INTERNAL_TOKEN: 'lms-secret', ...env }),
+      testConfig({ LMS_SERVICE_URL: 'http://lms/', ...env }),
       cache as any,
     );
 
@@ -24,13 +24,13 @@ describe('LmsTestContextProvider', () => {
   });
   afterEach(() => jest.restoreAllMocks());
 
-  it('calls the LMS endpoint with tenant headers and the internal token, then caches for an hour', async () => {
-    get.mockResolvedValue({ data: { result: { cohortId: 'c1', week: 3, moduleTitle: 'M3' } } });
+  it('calls the LMS endpoint with tenant headers, then caches for an hour', async () => {
+    get.mockResolvedValue({ data: { result: { cohortId: 'c1', moduleId: 'm3', moduleTitle: 'Week 3' } } });
     const p = provider();
     const ctx = await p.getContext('t1', 'ten', 'org');
-    expect(ctx).toEqual({ cohortId: 'c1', week: 3, moduleTitle: 'M3', isFinalAssessment: false });
-    expect(get).toHaveBeenCalledWith('http://lms/internal/tests/t1/context', {
-      headers: { tenantid: 'ten', organisationid: 'org', 'x-internal-token': 'lms-secret' },
+    expect(ctx).toEqual({ cohortId: 'c1', moduleId: 'm3', moduleTitle: 'Week 3', isFinalAssessment: false });
+    expect(get).toHaveBeenCalledWith('http://lms/lessons/test/t1/context', {
+      headers: { tenantid: 'ten', organisationid: 'org' },
       timeout: 15000,
     });
     expect(cache.set).toHaveBeenCalledWith('devrev-sync:test-context:t1', { context: ctx }, 3600);
@@ -40,21 +40,8 @@ describe('LmsTestContextProvider', () => {
   });
 
   it('uses the shared cache before the LMS', async () => {
-    cache.get.mockResolvedValue({ context: { cohortId: 'c9', week: 1, moduleTitle: null, isFinalAssessment: false } });
+    cache.get.mockResolvedValue({ context: { cohortId: 'c9', moduleId: null, moduleTitle: null, isFinalAssessment: false } });
     expect((await provider().getContext('t1', 'ten', 'org'))?.cohortId).toBe('c9');
-    expect(get).not.toHaveBeenCalled();
-  });
-
-  it('DEVREV_SYNC_TEST_CONTEXT_MAP wins over the LMS', async () => {
-    const p = provider({
-      DEVREV_SYNC_TEST_CONTEXT_MAP: JSON.stringify({ t1: { cohortId: 'override', week: 2 } }),
-    });
-    expect(await p.getContext('t1', 'ten', 'org')).toEqual({
-      cohortId: 'override',
-      week: 2,
-      moduleTitle: null,
-      isFinalAssessment: false,
-    });
     expect(get).not.toHaveBeenCalled();
   });
 
@@ -70,16 +57,16 @@ describe('LmsTestContextProvider', () => {
     expect(cache.set).not.toHaveBeenCalled();
   });
 
-  it('without LMS_SERVICE_URL or an override there is no context', async () => {
+  it('without LMS_SERVICE_URL there is no context', async () => {
     expect(await provider({ LMS_SERVICE_URL: '' }).getContext('t1', 'ten', 'org')).toBeNull();
     expect(get).not.toHaveBeenCalled();
   });
 
-  it('parseContext rejects bodies without a cohortId and ignores a bad week', () => {
-    expect(parseContext({ week: 2 })).toBeNull();
-    expect(parseContext({ cohortId: 'c', week: 'x', isFinalAssessment: true })).toEqual({
+  it('parseContext rejects bodies without a cohortId and ignores blank module fields', () => {
+    expect(parseContext({ moduleTitle: 'Week 2' })).toBeNull();
+    expect(parseContext({ cohortId: 'c', moduleId: '', moduleTitle: '  ', isFinalAssessment: true })).toEqual({
       cohortId: 'c',
-      week: null,
+      moduleId: null,
       moduleTitle: null,
       isFinalAssessment: true,
     });

@@ -26,39 +26,23 @@ describe('DevRevSyncConfig', () => {
     expect(c.canRun).toBe(false);
   });
 
-  it('uses the public API and its own token, never the AI agent settings', () => {
-    const c = testConfig({
-      DEVREV_SYNC_API_TOKEN: '',
-      DEVREV_BASE_URL: 'https://api.devrev.ai/internal',
-      DEVREV_API_TOKEN: 'ai-agent-bootstrap-token',
-    });
-    expect(c.baseUrl).toBe('https://api.devrev.ai');
-    expect(c.token).toBe('');
-    expect(c.canRun).toBe(false);
+  it('reads DEVREV_BASE_URL without /internal, as the public API', () => {
+    expect(testConfig({ DEVREV_BASE_URL: 'https://api.devrev.ai/internal' }).baseUrl).toBe('https://api.devrev.ai');
+    expect(testConfig({ DEVREV_BASE_URL: 'https://api.devrev.ai/internal/' }).baseUrl).toBe('https://api.devrev.ai');
+    expect(testConfig({ DEVREV_BASE_URL: 'https://api.devrev.ai/' }).baseUrl).toBe('https://api.devrev.ai');
+    expect(testConfig().baseUrl).toBe('https://api.devrev.ai');
   });
 
-  it('refuses an /internal sync base URL', () => {
-    const c = testConfig({ DEVREV_SYNC_BASE_URL: 'https://api.devrev.ai/internal/' });
-    expect(c.baseUrl).toBe('');
-    expect(c.canRun).toBe(false);
-    expect(c.warnings.join()).toMatch(/internal/);
+  it('reads the token like the user and LMS services: DEVREV_API_TOKEN, then DEVREV_TOKEN', () => {
+    expect(testConfig({ DEVREV_API_TOKEN: '', DEVREV_TOKEN: 'fallback' }).token).toBe('fallback');
+    const none = testConfig({ DEVREV_API_TOKEN: '' });
+    expect(none.token).toBe('');
+    expect(none.canRun).toBe(false);
   });
 
-  it('needs the assignment switch', () => {
-    expect(testConfig({ DEVREV_SYNC_ASSIGNMENT: 'false' }).canRun).toBe(false);
+  it('runs when enabled, and not when disabled', () => {
+    expect(testConfig({ DEVREV_SYNC_ENABLED: 'false' }).canRun).toBe(false);
     expect(testConfig().canRun).toBe(true);
-  });
-
-  it('reads the cohort allowlist and the test context map', () => {
-    const c = testConfig({
-      DEVREV_SYNC_COHORT_ALLOWLIST: 'c1, c2',
-      DEVREV_SYNC_TEST_CONTEXT_MAP: JSON.stringify({ t1: { cohortId: 'c1', week: 2 }, t2: {} }),
-    });
-    expect(c.isCohortAllowed('c1')).toBe(true);
-    expect(c.isCohortAllowed('c3')).toBe(false);
-    expect(c.testContextMap.t1).toEqual({ cohortId: 'c1', week: 2, moduleTitle: null, isFinalAssessment: false });
-    expect(c.testContextMap.t2).toBeUndefined();
-    expect(c.warnings.join()).toMatch(/t2/);
   });
 });
 

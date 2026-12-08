@@ -119,7 +119,8 @@ function fullSource(): AssignmentSource {
     testId: 't1',
     testTitle: 'Assignment 1.1 (Copy)',
     cohortId: 'c1',
-    week: 1,
+    moduleId: 'm1',
+    moduleTitle: 'Week 1',
     questions: [
       { questionId: 'q1', number: 1, text: 'Q one', isTopLevel: true, archived: false, synced: true },
       { questionId: 'q2', number: 2, text: 'Q two', isTopLevel: true, archived: false, synced: false },

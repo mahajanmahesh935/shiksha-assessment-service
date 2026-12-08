@@ -10,7 +10,7 @@ export function testConfig(env: Record<string, string> = {}): DevRevSyncConfig {
   const values: Record<string, string> = {
     DEVREV_SYNC_ENABLED: 'true',
     DEVREV_SYNC_DRY_RUN: 'false',
-    DEVREV_SYNC_API_TOKEN: TEST_TOKEN,
+    DEVREV_API_TOKEN: TEST_TOKEN,
     ...env,
   };
   return new DevRevSyncConfig({ get: (key: string) => values[key] } as any);

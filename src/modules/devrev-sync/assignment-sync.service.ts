@@ -54,9 +54,6 @@ export class AssignmentSyncService {
     const context = await this.contexts.getContext(testId, test.tenantId, test.organisationId);
     if (!context) return skip('no cohort context for this test');
     if (context.isFinalAssessment) return skip('final assessment');
-    if (!this.config.isCohortAllowed(context.cohortId)) {
-      return skip(`cohort ${context.cohortId} is not in DEVREV_SYNC_COHORT_ALLOWLIST`);
-    }
 
     const attempt = await this.loader.latestAttempt(testId, userId);
     if (!attempt) return skip('no attempt');
@@ -93,7 +90,8 @@ export class AssignmentSyncService {
         testId,
         testTitle: test.title,
         cohortId,
-        week: context.week,
+        moduleId: context.moduleId,
+        moduleTitle: context.moduleTitle,
         questions,
         attempt,
         answers,

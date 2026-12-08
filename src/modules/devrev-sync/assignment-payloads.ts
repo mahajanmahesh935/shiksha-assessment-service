@@ -60,7 +60,9 @@ export interface AssignmentSource {
   testId: string;
   testTitle: string;
   cohortId: string;
-  week: number | null;
+  /** The LMS module (shown to learners as the week/unit). */
+  moduleId: string | null;
+  moduleTitle: string | null;
   questions: QuestionSource[];
   attempt: AttemptSource;
   answers: AnswerSource[];
@@ -300,7 +302,8 @@ export function buildAssignmentPayloads(
     // assignment_code: clones keep no link to their source test, so there is
     // no cross-cohort code yet; left out ("may be empty until codes are assigned").
     assignment_name: name || undefined,
-    week: source.week ?? undefined,
+    module_id: source.moduleId ?? undefined,
+    module_title: source.moduleTitle ?? undefined,
     question_count: synced.filter((q) => q.isTopLevel && !q.archived).length,
     questions_answered: answered.filter((x) => x.question.isTopLevel && !x.question.archived).length,
     submitted,

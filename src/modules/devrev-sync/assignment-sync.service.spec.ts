@@ -6,7 +6,7 @@ import { StubTestContextProvider } from './test-context.provider';
 import { testConfig } from './devrev-sync.testing';
 import { TestType } from '../tests/entities/test.entity';
 
-const ctx = { cohortId: 'c1', week: 2, moduleTitle: 'Module 2', isFinalAssessment: false };
+const ctx = { cohortId: 'c1', moduleId: 'm2', moduleTitle: 'Module 2', isFinalAssessment: false };
 
 function setup(
   opts: {
@@ -86,7 +86,7 @@ describe('AssignmentSyncService', () => {
 
     const [assignment, response] = records.upsertCustomObject.mock.calls.map((c) => c[0]);
     expect(assignment).toMatchObject({ uniqueKey: 'ASGN:u1:c1:t1', testId: 't1', cohortId: 'c1' });
-    expect(assignment.fields).toMatchObject({ assignment_name: 'Reflection', week: 2, submitted: false });
+    expect(assignment.fields).toMatchObject({ assignment_name: 'Reflection', module_id: 'm2', module_title: 'Module 2', submitted: false });
     expect(response).toMatchObject({ uniqueKey: 'ARSP:u1:c1:t1:Q1', questionId: 'q1' });
     expect(response.fields.alp_assignment).toBe('don:asgn');
   });
@@ -97,9 +97,8 @@ describe('AssignmentSyncService', () => {
     ['the test is rule based', { test: { testId: 't1', type: TestType.RULE_BASED, syncToDevrev: true } }, /rule_based/],
     ['the LMS has no context', { context: null }, /no cohort context/],
     ['it is the final assessment', { context: { ...ctx, isFinalAssessment: true } }, /final assessment/],
-    ['the cohort is not allowed', { env: { DEVREV_SYNC_COHORT_ALLOWLIST: 'other' } }, /ALLOWLIST/],
     ['there is no attempt', { attempt: null }, /no attempt/],
-    ['the assignment switch is off', { env: { DEVREV_SYNC_ASSIGNMENT: 'false' } }, /off/],
+    ['the sync is disabled', { env: { DEVREV_SYNC_ENABLED: 'false' } }, /off/],
   ])('skips when %s, writing nothing', async (_name, opts, reason) => {
     const { service, records } = setup(opts as any);
     const out = await service.syncLearnerTest('u1', 't1');

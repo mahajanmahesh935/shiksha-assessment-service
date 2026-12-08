@@ -144,7 +144,7 @@ export class DevRevSyncController {
   private requireRunning(): void {
     if (!this.queue.isRunning) {
       throw new ConflictException(
-        'DevRev sync is not running (check DEVREV_SYNC_ENABLED, DEVREV_SYNC_ASSIGNMENT and DEVREV_SYNC_API_TOKEN)',
+        'DevRev sync is not running (check DEVREV_SYNC_ENABLED and DEVREV_API_TOKEN)',
       );
     }
   }

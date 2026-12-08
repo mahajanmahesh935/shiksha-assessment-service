@@ -65,10 +65,9 @@ export class DevRevSyncQueue implements OnModuleInit, OnModuleDestroy {
       this.logger.log('DevRev sync is disabled (DEVREV_SYNC_ENABLED is not true)');
       return;
     }
-    this.config.warnings.forEach((warning) => this.logger.warn(warning));
     if (!this.config.canRun) {
       this.logger.error(
-        'DevRev sync is enabled but cannot run: check DEVREV_SYNC_ASSIGNMENT, DEVREV_SYNC_BASE_URL and DEVREV_SYNC_API_TOKEN',
+        'DevRev sync is enabled but cannot run: check DEVREV_API_TOKEN',
       );
       return;
     }
@@ -106,7 +105,6 @@ export class DevRevSyncQueue implements OnModuleInit, OnModuleDestroy {
     this.logger.log(
       `DevRev sync started${this.config.dryRun ? ' in DRY-RUN mode' : ''} ` +
         `(concurrency ${this.config.concurrency}, ${this.config.ratePerSecond}/s` +
-        (this.config.cohortAllowlist.size ? `, cohorts ${[...this.config.cohortAllowlist].join(',')}` : '') +
         ')',
     );
   }

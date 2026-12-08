@@ -6,13 +6,14 @@ import { DevRevSyncConfig } from './devrev-sync.config';
 /**
  * Where a test sits in the programme. The assessment service has no cohort of
  * its own: each cohort's course has its own copy of the test, and the LMS
- * knows which cohort, module and week that copy belongs to.
+ * knows which cohort and module (shown to learners as the week/unit) that
+ * copy belongs to.
  */
 export interface TestContext {
   /** course.params.cohortId of the course the test's lesson is in. */
   cohortId: string;
-  /** Programme week (the module's position in the course), 1 to 5. */
-  week: number | null;
+  /** The module (week/unit) the test's lesson is in: sent as module_id / module_title. */
+  moduleId: string | null;
   moduleTitle: string | null;
   /** The cohort's final assessment: never synced as an assignment. */
   isFinalAssessment: boolean;
@@ -45,11 +46,10 @@ type Cached = { context: TestContext | null; expiresAt: number };
 
 /**
  * TestContextProvider backed by the LMS:
- * GET {LMS_SERVICE_URL}/internal/tests/:testId/context, with the tenant and
- * organisation headers and, if set, LMS_INTERNAL_TOKEN as x-internal-token.
+ * GET {LMS_SERVICE_URL}/lessons/test/:testId/context, with the tenant and
+ * organisation headers.
  *
- * Checked in order: DEVREV_SYNC_TEST_CONTEXT_MAP (for dry runs, or until the
- * LMS endpoint exists), an in-process cache, the shared Redis cache, then the
+ * Checked in order: an in-process cache, the shared Redis cache, then the
  * LMS. Found contexts are cached for an hour, "not found" for 5 minutes.
  */
 @Injectable()
@@ -69,16 +69,6 @@ export class LmsTestContextProvider extends TestContextProvider {
     tenantId: string,
     organisationId: string,
   ): Promise<TestContext | null> {
-    const override = this.config.testContextMap[testId];
-    if (override) {
-      return {
-        cohortId: override.cohortId,
-        week: override.week ?? null,
-        moduleTitle: override.moduleTitle ?? null,
-        isFinalAssessment: override.isFinalAssessment ?? false,
-      };
-    }
-
     const now = Date.now();
     const local = this.local.get(testId);
     if (local && local.expiresAt > now) return local.context;
@@ -107,20 +97,17 @@ export class LmsTestContextProvider extends TestContextProvider {
   ): Promise<TestContext | null> {
     if (!this.config.lmsServiceUrl) {
       this.logger.warn(
-        `test ${testId}: LMS_SERVICE_URL is not set and DEVREV_SYNC_TEST_CONTEXT_MAP has no entry; no cohort context`,
+        `test ${testId}: LMS_SERVICE_URL is not set; no cohort context`,
       );
       return null;
     }
     try {
       const response = await axios.get(
-        `${this.config.lmsServiceUrl}/internal/tests/${encodeURIComponent(testId)}/context`,
+        `${this.config.lmsServiceUrl}/lessons/test/${encodeURIComponent(testId)}/context`,
         {
           headers: {
             tenantid: tenantId,
             organisationid: organisationId,
-            ...(this.config.lmsInternalToken
-              ? { 'x-internal-token': this.config.lmsInternalToken }
-              : {}),
           },
           timeout: this.config.requestTimeoutMs,
         },
@@ -136,15 +123,17 @@ export class LmsTestContextProvider extends TestContextProvider {
   }
 }
 
+const text = (value: unknown): string | null =>
+  typeof value === 'string' && value.trim() ? value.trim() : null;
+
 /** Accepts the context itself or the LMS's usual { result: ... } envelope. */
 export function parseContext(body: any): TestContext | null {
   const data = body?.result ?? body;
   if (!data || typeof data.cohortId !== 'string' || !data.cohortId) return null;
-  const week = Number(data.week);
   return {
     cohortId: data.cohortId,
-    week: Number.isInteger(week) && week > 0 ? week : null,
-    moduleTitle: typeof data.moduleTitle === 'string' ? data.moduleTitle : null,
+    moduleId: text(data.moduleId),
+    moduleTitle: text(data.moduleTitle),
     isFinalAssessment: data.isFinalAssessment === true,
   };
 }

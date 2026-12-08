@@ -1,6 +1,6 @@
 {
   "type": "tenant_fragment",
-  "description": "WHAT IT IS: One learner's submission of one ALP assignment (reflection or weekly synthesis) in one cohort, including drafts. One record = one learner × one cohort × one assignment. WHAT IT ANSWERS: Who has or hasn't submitted an assignment; submission rates by cohort, week or assignment; partial or draft submissions; overall AI review scores and feedback. WHERE IT COMES FROM: Assessment Service, synced when a learner saves or submits an assignment and when the AI agent scores it. Only tests flagged for sync are included. HOW IT IS IDENTIFIED AND LINKED: external_id = {aspire_user_id}:{cohort}:{testId}; each cohort has its own copy of a test. Belongs to one learner (rev_user), one ALP Enrollment and one Aspire Cohort (same cohort). Has one ALP Assignment Response per answered question; the answers themselves are there. HOW TO REPORT ON IT: Count only submitted = true as submissions; submitted = false are drafts. Use submitted_at for submission timing. To compare the same assignment across cohorts use assignment_code, not assignment_name. ai_score is the overall score, 0 to 10. WHAT NOT TO DO: Don't read answers from this object; use ALP Assignment Response. Don't count drafts as submissions. Don't compare question_count across cohorts as a learner measure; it reflects course design.",
+  "description": "WHAT IT IS: One learner's submission of one ALP assignment (reflection or weekly synthesis) in one cohort, including drafts. One record = one learner × one cohort × one assignment. WHAT IT ANSWERS: Who has or hasn't submitted an assignment; submission rates by cohort, week or assignment; partial or draft submissions; overall AI review scores and feedback. WHERE IT COMES FROM: Assessment Service, synced when a learner saves or submits an assignment and when the AI agent scores it. Only tests flagged for sync are included. HOW IT IS IDENTIFIED AND LINKED: external_id = {aspire_user_id}:{cohort}:{testId}; each cohort has its own copy of a test. Belongs to one learner (rev_user), one ALP Enrollment and one Aspire Cohort (same cohort). Has one ALP Assignment Response per answered, synced question; the answers themselves are there. HOW TO REPORT ON IT: Count only submitted = true as submissions; submitted = false are drafts. Use submitted_at for submission timing. To compare the same assignment across cohorts use assignment_code, not assignment_name. ai_score is the overall score, 0 to 10. WHAT NOT TO DO: Don't read answers from this object; use ALP Assignment Response. Don't count drafts as submissions. Don't compare question_count across cohorts as a learner measure; it reflects course design.",
   "leaf_type": "alp_assignment",
   "leaf_type_display_name": "ALP Assignment",
   "is_custom_leaf_type": true,
@@ -85,14 +85,24 @@
       "description": "Assignment title as shown in that cohort's course (e.g. Assignment 11.1 – Weekly Synthesis: Personal SMART Goal). Titles can differ between cohorts."
     },
     {
-      "name": "week",
-      "field_type": "int",
+      "name": "module_id",
+      "field_type": "tokens",
+      "is_filterable": true,
+      "ui": {
+        "display_name": "Week ID",
+        "group_name": "Assignment"
+      },
+      "description": "LMS module ID of the week/unit this assignment belongs to. Stable: does not change if the week's title is renamed, so use it to group or join by week."
+    },
+    {
+      "name": "module_title",
+      "field_type": "tokens",
       "is_filterable": true,
       "ui": {
         "display_name": "Week",
         "group_name": "Assignment"
       },
-      "description": "Programme week the assignment belongs to (the module's position in the course), 1 to 5."
+      "description": "Week the assignment belongs to, as shown to learners: the title of the LMS module (week/unit), e.g. 'Week 1: Leading Yourself'. Display only: titles can differ between cohorts and be renamed, so group and filter by module_id (Week ID). Do not parse a week number out of it."
     },
     {
       "name": "question_count",
@@ -101,7 +111,7 @@
         "display_name": "Questions in Assignment",
         "group_name": "Assignment"
       },
-      "description": "Number of questions in this cohort's version of the assignment. Can differ between cohorts for the same assignment."
+      "description": "Number of questions synced to DevRev for this cohort's version of the assignment. Questions can be excluded from the sync on purpose, so this can be lower than the number of questions the learner saw, and it can differ between cohorts."
     },
     {
       "name": "questions_answered",
@@ -110,7 +120,7 @@
         "display_name": "Questions Answered",
         "group_name": "Submission"
       },
-      "description": "Number of questions the learner has answered. Lower than question_count means a partial submission."
+      "description": "Number of synced questions the learner has answered. Lower than question_count means a partial submission."
     },
     {
       "name": "submitted",
@@ -148,7 +158,7 @@
         "display_name": "AI Agent Score (overall)",
         "group_name": "AI Review"
       },
-      "description": "Overall AI review score for the submission, 0 to 10 (higher is better): the average of the per-question scores. Empty for drafts and until the AI review is complete."
+      "description": "Overall AI review score for the submission, 0 to 10 (higher is better): the average of the per-question scores of the synced questions. Empty for drafts and until every answered question has been reviewed."
     },
     {
       "name": "ai_feedback",
@@ -161,6 +171,7 @@
     }
   ],
   "deleted_fields": [
-    "learner_profile"
+    "learner_profile",
+    "week"
   ]
 }
