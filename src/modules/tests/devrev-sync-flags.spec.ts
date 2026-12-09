@@ -225,3 +225,62 @@ describe('DevRev sync flags: re-sync on change', () => {
     expect(svc.devRevSync.flagChanged).not.toHaveBeenCalled();
   });
 });
+
+describe('DevRev sync flags: test hierarchy', () => {
+  const auth = { userId: 'admin', tenantId: 't', organisationId: 'o' } as any;
+
+  it('reads syncToDevrev from each test–question link', async () => {
+    const svc = Object.create(TestsService.prototype) as any;
+    svc.logger = { debug: jest.fn() };
+    svc.testRepository = {
+      findOne: jest.fn().mockResolvedValue({ testId: 't1', sections: [{ sectionId: 's1', status: 'published' }] }),
+    };
+    svc.testQuestionRepository = {
+      find: jest.fn().mockResolvedValue([
+        { questionId: 'q1', sectionId: 's1', ordering: 1, isConditional: false, isCompulsory: true, syncToDevrev: true },
+        { questionId: 'q2', sectionId: 's1', ordering: 2, isConditional: true, isCompulsory: false, syncToDevrev: false },
+      ]),
+    };
+    svc.questionRepository = { find: jest.fn().mockResolvedValue([]) };
+
+    const { syncToDevrevMap } = await svc.fetchTestHierarchyData('t1', auth);
+
+    expect(svc.testQuestionRepository.find.mock.calls[0][0].select).toContain('syncToDevrev');
+    expect([...syncToDevrevMap]).toEqual([
+      ['q1', true],
+      ['q2', false],
+    ]);
+  });
+
+  it('sets the flag on top-level questions and on children however a view nests them', () => {
+    const svc = Object.create(TestsService.prototype) as any;
+    const map = new Map([
+      ['top', true],
+      ['adminChild', false],
+      ['learnerChild', false],
+      ['associated', true],
+      ['grandchild', false],
+    ]);
+    const question: any = {
+      questionId: 'top',
+      childQuestion: [{ questionId: 'adminChild' }],
+      options: [
+        {
+          questionOptionId: 'o1',
+          childQuestion: [{ questionId: 'learnerChild', options: [{ childQuestion: [{ questionId: 'grandchild' }] }] }],
+          AssociatedQuestion: [{ questionId: 'associated' }],
+        },
+      ],
+    };
+
+    svc.applySyncToDevrevFlags(question, map);
+
+    expect(question.syncToDevrev).toBe(true);
+    expect(question.childQuestion[0].syncToDevrev).toBe(false);
+    expect(question.options[0].childQuestion[0].syncToDevrev).toBe(false);
+    expect(question.options[0].childQuestion[0].options[0].childQuestion[0].syncToDevrev).toBe(false);
+    expect(question.options[0].AssociatedQuestion[0].syncToDevrev).toBe(true);
+    // Options themselves are not questions.
+    expect(question.options[0].syncToDevrev).toBeUndefined();
+  });
+});
