@@ -30,6 +30,8 @@ export interface QuestionSource {
   /** testQuestions.devrevQuestionNumber: the frozen original position. */
   number: number;
   text: string;
+  /** questions.type (QuestionType); used by the survey sync. */
+  type?: string;
   /** False for conditional (child) questions. */
   isTopLevel: boolean;
   /** The question or its section is archived: not counted in question_count. */

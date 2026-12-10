@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import { AssignmentSyncService } from './assignment-sync.service';
+import { AssignmentSyncService, syncKind } from './assignment-sync.service';
 import { ParentMissingError } from './devrev-record.service';
 import { DevRevLeafType } from './entities/devrev-sync.entity';
 import { StubTestContextProvider } from './test-context.provider';
@@ -62,14 +62,24 @@ function setup(
       return { devrevId: input.leafType === 'alp_assignment' ? 'don:asgn' : 'don:rsp', unchanged: false };
     }),
   };
+  const surveys = {
+    syncLearnerTest: jest.fn().mockResolvedValue({
+      status: 'synced',
+      kind: 'survey',
+      submissionChanged: true,
+      answers: 0,
+      answersChanged: 0,
+    }),
+  };
   const contexts = new StubTestContextProvider({ t1: opts.context === undefined ? ctx : opts.context });
   const service = new AssignmentSyncService(
     testConfig(opts.env),
     loader as any,
     contexts,
     records as any,
+    surveys as any,
   );
-  return { service, loader, records, contexts, calls };
+  return { service, loader, records, contexts, calls, surveys };
 }
 
 describe('AssignmentSyncService', () => {
@@ -118,5 +128,35 @@ describe('AssignmentSyncService', () => {
       expect.stringMatching(/waiting for parent/),
     );
     expect(records.upsertCustomObject).not.toHaveBeenCalled();
+  });
+
+  it('hands ELP survey forms (PATHWAY, no contextId) to the survey sync without asking the LMS', async () => {
+    const test = { testId: 't1', title: 'Survey', type: TestType.PLAIN, syncToDevrev: true, contextType: 'PATHWAY', contextId: null };
+    const { service, surveys, records } = setup({ test, context: null });
+    const out = await service.syncLearnerTest('u1', 't1');
+    expect(out).toMatchObject({ status: 'synced', kind: 'survey' });
+    expect(surveys.syncLearnerTest).toHaveBeenCalledWith('u1', test);
+    expect(records.resolveCohort).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['EVENT', 'e1'],
+    ['PATHWAY', 'p1'],
+  ])('skips %s tests with a contextId', async (contextType, contextId) => {
+    const test = { testId: 't1', type: TestType.PLAIN, syncToDevrev: true, contextType, contextId };
+    const { service, surveys, records } = setup({ test });
+    const out = await service.syncLearnerTest('u1', 't1');
+    expect(out).toMatchObject({ status: 'skipped', reason: expect.stringMatching(/not synced/) });
+    expect(surveys.syncLearnerTest).not.toHaveBeenCalled();
+    expect(records.upsertCustomObject).not.toHaveBeenCalled();
+  });
+
+  it('syncKind: no context is an assignment, PATHWAY without contextId a survey, anything else none', () => {
+    expect(syncKind({})).toBe('assignment');
+    expect(syncKind({ contextType: null, contextId: null })).toBe('assignment');
+    expect(syncKind({ contextType: 'PATHWAY', contextId: null })).toBe('survey');
+    expect(syncKind({ contextType: 'pathway' })).toBe('survey');
+    expect(syncKind({ contextType: 'PATHWAY', contextId: 'p1' })).toBe('none');
+    expect(syncKind({ contextType: 'EVENT', contextId: null })).toBe('none');
   });
 });

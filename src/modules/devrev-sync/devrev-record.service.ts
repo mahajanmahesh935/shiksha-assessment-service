@@ -55,7 +55,12 @@ const TENANT_FRAGMENT = { tenant_fragment: true };
 /** Rounds of retry-failed a record gets after its job used up its attempts. */
 export const AUTO_RETRY_ROUNDS = 3;
 
-const OWN_LEAF_TYPES = [DevRevLeafType.ALP_ASSIGNMENT, DevRevLeafType.ALP_ASSIGNMENT_RESPONSE];
+const OWN_LEAF_TYPES = [
+  DevRevLeafType.ALP_ASSIGNMENT,
+  DevRevLeafType.ALP_ASSIGNMENT_RESPONSE,
+  DevRevLeafType.ELP_SURVEY_SUBMISSION,
+  DevRevLeafType.ELP_SURVEY_ANSWER,
+];
 
 function requireId(response: any, what: string): string {
   const id = idOf(response);

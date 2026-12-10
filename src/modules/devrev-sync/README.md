@@ -5,9 +5,15 @@
 > `TestQuestion` entities now select `syncToDevrev` and `devrevQuestionNumber`. Without the DDL
 > every test query fails, whether the sync is enabled or not. The script is safe to run twice.
 
-Syncs learners' work on flagged tests to DevRev. It writes only two custom
-objects, `alp_assignment` (one per learner per test) and
-`alp_assignment_response` (one per answered question). The schemas in
+Syncs learners' work on flagged tests to DevRev. It writes four custom objects:
+
+- ALP assignments (tests with no `contextType`): `alp_assignment` (one per learner per test)
+  and `alp_assignment_response` (one per answered question);
+- ELP survey forms (`contextType = 'PATHWAY'`, no `contextId`): `elp_survey_submission` (one
+  per learner per form) and `elp_survey_answer` (one per answered question). See
+  [ELP survey forms](#elp-survey-forms).
+
+The schemas in
 [`docs/devrev/schemas`](../../../docs/devrev/schemas) are the source of truth. `deleted_fields`
 are never sent.
 
@@ -32,7 +38,8 @@ until `DEVREV_SYNC_DRY_RUN=false`.
 - **Turning a flag off** leaves the records already in DevRev where they are (deletions are
   not synced) and logs how many remain.
 - **Any flag change** re-queues every learner with an attempt on the test.
-- **Skipped:** non-`PLAIN` tests, tests with no LMS context, and final assessments.
+- **Skipped:** non-`PLAIN` tests, `EVENT` tests, `PATHWAY` tests with a `contextId` (forms for
+  one pathway), assignments with no LMS context, and final assessments.
 
 ## Triggers
 
@@ -89,6 +96,31 @@ questions are excluded.
 - A response's `answer` is the parsed `.text`, falling back to the raw value. File answers
   send the stored file path.
 - Never sent: `learner_profile`, `cohort`, `submission_text`, and `aspire_cohort` on responses.
+
+## ELP survey forms
+
+A test with `contextType = 'PATHWAY'` and no `contextId` is an ELP survey form: the same for
+every learner, whatever their pathway. Each 6-monthly round is a separate test.
+
+- **Same flags, triggers, queue, question numbers and admin endpoints** as assignments.
+- **No lookups:** no LMS call and no cohort or enrollment. The only parent is the Rev User.
+- **Keys:** submission `ELSB:{userId}:{testId}`, external id `{userId}:{testId}`; answer
+  `ELSA:{userId}:{testId}:Q{n}`.
+- **Submission fields:** `form_id` (the testId), `form_name` (title without ` (Copy)`),
+  `question_count`, `questions_answered`, `submitted`, `submitted_at`, as for assignments.
+- **Answer fields by question type:**
+
+  | Question type | `question_type` | Also sent |
+  |---|---|---|
+  | `mcq`, `true_false`, `dropdown` | Single Choice | `selected_options`: the option's text |
+  | `multiple_answer`, `checkbox` | Multiple Choice | `selected_options`: each option's text |
+  | `rating` | Rating | `rating`: the option's text if a whole number, else the legacy `rating` value |
+  | `file` | File | — |
+  | `subjective`, `essay`, `fill_blank`, `match`, others | Written | — |
+
+  `answer` is always the readable answer (options joined by commas, the rating, the text, or the
+  file link). An answer with nothing readable counts as unanswered and gets no record.
+- **No AI fields.** Survey answers carry no AI score or feedback.
 
 ## Defaults chosen for the open decisions
 
@@ -162,6 +194,12 @@ Every endpoint except `status` answers 409 while the sync isn't running.
 5. Flag more tests.
 
 ## Pending
+
+- **`elp_survey_submission` and `elp_survey_answer` must be created in DevRev** (from
+  `docs/devrev/schemas`) before a survey form is flagged; otherwise the writes are REJECTED.
+  The copies in the LMS and User Service `docs/devrev/schemas` need the same files.
+- **`elp_survey_response`** (the typed longitudinal survey schema in the LMS docs) covers the
+  same survey. Nothing syncs to it; decide whether to keep it.
 
 - **The LMS endpoint `GET /lessons/test/:testId/context` must be deployed first.** Without
   it every job is skipped with "no cohort context".

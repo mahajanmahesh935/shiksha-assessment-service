@@ -1,0 +1,132 @@
+{
+  "type": "tenant_fragment",
+  "description": "WHAT IT IS: One ELP learner's answer to one question of an ELP survey form. One record = one learner × one survey form × one question. Forms mix choice questions (single choice, multiple choice, dropdown, rating) and written questions. WHAT IT ANSWERS: What learners answered to a given survey question; how answers to a choice question are distributed; themes in written answers. WHERE IT COMES FROM: Assessment Service, synced when the learner saves or edits an answer. Only questions flagged for DevRev sync and answered by the learner exist; unanswered questions have no record. HOW IT IS IDENTIFIED AND LINKED: external_id = {aspire_user_id}:{form_id}:Q{n}. Belongs to one ELP Survey Submission (elp_survey_submission) and one learner (rev_user). HOW TO REPORT ON IT: For choice questions, count records by selected_options (or rating) grouped by form_name and question_number. For written questions, read answer. Check the parent submission's submitted flag before treating an answer as final. WHAT NOT TO DO: Don't count answers as survey submissions; use ELP Survey Submission. Don't compare question_number across forms without checking question_text; each round is a separate form and its questions can differ.",
+  "leaf_type": "elp_survey_answer",
+  "leaf_type_display_name": "ELP Survey Answer",
+  "is_custom_leaf_type": true,
+  "id_prefix": "ELSA",
+  "fields": [
+    {
+      "name": "rev_user",
+      "field_type": "id",
+      "id_type": [
+        "revu"
+      ],
+      "is_filterable": true,
+      "description": "The learner who gave this answer (Rev User).",
+      "ui": {
+        "display_name": "Learner (Rev User)",
+        "group_name": "Keys"
+      }
+    },
+    {
+      "name": "elp_survey_submission",
+      "field_type": "id",
+      "id_type": [
+        "custom_object.elp_survey_submission"
+      ],
+      "ui": {
+        "display_name": "Survey Submission",
+        "group_name": "Keys"
+      },
+      "description": "The ELP Survey Submission this answer belongs to."
+    },
+    {
+      "name": "external_id",
+      "field_type": "tokens",
+      "description": "Lookup key for sync: {aspire_user_id}:{form_id}:Q{n}. Unique per learner, form and question.",
+      "is_filterable": true,
+      "ui": {
+        "display_name": "External ID",
+        "group_name": "Keys"
+      }
+    },
+    {
+      "name": "aspire_user_id",
+      "field_type": "tokens",
+      "is_filterable": true,
+      "ui": {
+        "display_name": "Aspire User ID",
+        "group_name": "Keys"
+      },
+      "description": "Aspire user ID (UUID) of the learner."
+    },
+    {
+      "name": "form_name",
+      "field_type": "tokens",
+      "is_filterable": true,
+      "ui": {
+        "display_name": "Form Name",
+        "group_name": "Keys"
+      },
+      "description": "Title of the survey form (copied from the parent submission)."
+    },
+    {
+      "name": "question_number",
+      "field_type": "int",
+      "is_filterable": true,
+      "ui": {
+        "display_name": "Question #",
+        "group_name": "Question"
+      },
+      "description": "Position of the question in the form, starting at 1. Fixed once set, even if questions are reordered later."
+    },
+    {
+      "name": "question_text",
+      "field_type": "text",
+      "ui": {
+        "display_name": "Question",
+        "group_name": "Question"
+      },
+      "description": "The exact question wording the learner was shown."
+    },
+    {
+      "name": "question_type",
+      "field_type": "enum",
+      "allowed_values": [
+        "Single Choice",
+        "Multiple Choice",
+        "Rating",
+        "Written",
+        "File"
+      ],
+      "is_filterable": true,
+      "ui": {
+        "display_name": "Question Type",
+        "group_name": "Question"
+      },
+      "description": "Kind of question. Single Choice = one option (including dropdown and true/false); Multiple Choice = several options; Rating = a number on a scale; Written = free text; File = an uploaded file."
+    },
+    {
+      "name": "selected_options",
+      "field_type": "array",
+      "base_type": "tokens",
+      "is_filterable": true,
+      "ui": {
+        "display_name": "Selected Options",
+        "group_name": "Answer"
+      },
+      "description": "For Single Choice and Multiple Choice questions: the text of each option the learner picked, one value per option. Empty for other question types."
+    },
+    {
+      "name": "rating",
+      "field_type": "int",
+      "is_filterable": true,
+      "ui": {
+        "display_name": "Rating",
+        "group_name": "Answer"
+      },
+      "description": "For Rating questions: the number the learner chose. Empty for other question types."
+    },
+    {
+      "name": "answer",
+      "field_type": "rich_text",
+      "ui": {
+        "display_name": "Answer",
+        "group_name": "Answer"
+      },
+      "description": "The learner's answer in readable form, for every question type: written text as entered, chosen options as text, a rating as a number, a file as a link."
+    }
+  ],
+  "deleted_fields": []
+}

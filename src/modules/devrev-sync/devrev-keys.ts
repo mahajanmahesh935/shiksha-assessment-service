@@ -6,7 +6,8 @@ import { DevRevLeafType } from './entities/devrev-sync.entity';
  *
  * The parent keys (COHT, ALPE, Rev User external_ref) MUST match
  * user-microservice/src/devrev-sync/devrev-keys.ts and the LMS copy: this
- * service only looks those records up. ASGN and ARSP are this service's own.
+ * service only looks those records up. ASGN, ARSP, ELSB and ELSA are this
+ * service's own.
  */
 export interface DevRevKeys {
   /** Our key, stored in DevRevSync.externalId and sent as tnt__external_id. */
@@ -26,6 +27,8 @@ const UNIQUE_KEY_PREFIX: Record<DevRevLeafType, string | null> = {
   [DevRevLeafType.ALP_ENROLLMENT]: 'ALPE',
   [DevRevLeafType.ALP_ASSIGNMENT]: 'ASGN',
   [DevRevLeafType.ALP_ASSIGNMENT_RESPONSE]: 'ARSP',
+  [DevRevLeafType.ELP_SURVEY_SUBMISSION]: 'ELSB',
+  [DevRevLeafType.ELP_SURVEY_ANSWER]: 'ELSA',
 };
 
 export function devrevKeys(leafType: DevRevLeafType, ...parts: string[]): DevRevKeys {
@@ -69,3 +72,11 @@ export const responseKeys = (
     testId,
     `Q${questionNumber}`,
   );
+
+/** ELSB:{userId}:{testId}. Survey forms have no cohort; each round is its own test. */
+export const surveySubmissionKeys = (userId: string, testId: string) =>
+  customObjectKeys(DevRevLeafType.ELP_SURVEY_SUBMISSION, userId, testId);
+
+/** ELSA:{userId}:{testId}:Q{n}, n being the frozen question number as for ARSP. */
+export const surveyAnswerKeys = (userId: string, testId: string, questionNumber: number) =>
+  customObjectKeys(DevRevLeafType.ELP_SURVEY_ANSWER, userId, testId, `Q${questionNumber}`);

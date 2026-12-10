@@ -22,9 +22,10 @@ export enum DevRevSyncStatus {
 }
 
 /**
- * DevRev record types. This service writes alp_assignment and
- * alp_assignment_response; it only looks up (or, with
- * DEVREV_SYNC_CREATE_PARENTS, creates stubs of) the parents.
+ * DevRev record types. This service writes alp_assignment,
+ * alp_assignment_response, elp_survey_submission and elp_survey_answer; it
+ * only looks up (or, with DEVREV_SYNC_CREATE_PARENTS, creates stubs of) the
+ * parents.
  */
 export enum DevRevLeafType {
   REV_USER = 'rev_user',
@@ -32,6 +33,8 @@ export enum DevRevLeafType {
   ALP_ENROLLMENT = 'alp_enrollment',
   ALP_ASSIGNMENT = 'alp_assignment',
   ALP_ASSIGNMENT_RESPONSE = 'alp_assignment_response',
+  ELP_SURVEY_SUBMISSION = 'elp_survey_submission',
+  ELP_SURVEY_ANSWER = 'elp_survey_answer',
 }
 
 /**
@@ -69,7 +72,7 @@ export class DevRevSync {
   @Column({ type: 'uuid', nullable: true })
   testId: string | null;
 
-  /** For alp_assignment_response rows. */
+  /** For alp_assignment_response and elp_survey_answer rows. */
   @Column({ type: 'uuid', nullable: true })
   questionId: string | null;
 

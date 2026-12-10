@@ -14,10 +14,12 @@ import { DevRevSyncQueue } from './devrev-sync.queue';
 import { DevRevSyncController } from './devrev-sync.controller';
 import { DevRevSync } from './entities/devrev-sync.entity';
 import { LmsTestContextProvider, TestContextProvider } from './test-context.provider';
+import { SurveySyncService } from './survey-sync.service';
 
 /**
- * Syncs learner submissions of flagged tests to DevRev as alp_assignment and
- * alp_assignment_response. See README.md in this folder.
+ * Syncs learner submissions of flagged tests to DevRev: assignments as
+ * alp_assignment and alp_assignment_response, ELP survey forms as
+ * elp_survey_submission and elp_survey_answer. See README.md in this folder.
  *
  * Global so the attempt, AI feedback, test and question services can inject
  * DevRevSyncQueue for their hooks without importing this module. Off unless
@@ -37,6 +39,7 @@ import { LmsTestContextProvider, TestContextProvider } from './test-context.prov
     DevRevRecordService,
     AssignmentSourceLoader,
     { provide: TestContextProvider, useClass: LmsTestContextProvider },
+    SurveySyncService,
     AssignmentSyncService,
     DevRevSyncQueue,
   ],

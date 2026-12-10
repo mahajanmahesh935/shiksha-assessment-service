@@ -7,6 +7,22 @@ import { DevRevSyncConfig } from './devrev-sync.config';
 import { assignmentKeys } from './devrev-keys';
 import { DevRevLeafType } from './entities/devrev-sync.entity';
 import { TestContextProvider } from './test-context.provider';
+import { SurveySyncOutcome, SurveySyncService } from './survey-sync.service';
+
+/** Which DevRev objects a test syncs to, by its context. */
+export type SyncKind = 'assignment' | 'survey' | 'none';
+
+/**
+ * No context: an ALP assignment (cohort context from the LMS).
+ * PATHWAY with no contextId: an ELP survey form, the same for every pathway.
+ * Anything else (EVENT, or PATHWAY for one pathway): not synced.
+ */
+export function syncKind(test: { contextType?: string | null; contextId?: string | null }): SyncKind {
+  const contextType = (test.contextType ?? '').trim().toUpperCase();
+  if (!contextType) return 'assignment';
+  if (contextType === 'PATHWAY' && !test.contextId) return 'survey';
+  return 'none';
+}
 
 export type SyncOutcome =
   | { status: 'skipped'; reason: string }
@@ -16,11 +32,13 @@ export type SyncOutcome =
       assignmentChanged: boolean;
       responses: number;
       responsesChanged: number;
-    };
+    }
+  | SurveySyncOutcome;
 
 /**
  * Syncs one learner's latest attempt at one test: one alp_assignment and one
- * alp_assignment_response per answered, synced question. Reads current state
+ * alp_assignment_response per answered, synced question. ELP survey forms
+ * are handed to SurveySyncService (see syncKind). Reads current state
  * every time, so repeated or late jobs converge on the same result.
  *
  * Errors are thrown for the queue: DevRevApiError (retryable or not),
@@ -36,6 +54,7 @@ export class AssignmentSyncService {
     private readonly loader: AssignmentSourceLoader,
     private readonly contexts: TestContextProvider,
     private readonly records: DevRevRecordService,
+    private readonly surveys: SurveySyncService,
   ) {}
 
   async syncLearnerTest(userId: string, testId: string): Promise<SyncOutcome> {
@@ -50,6 +69,12 @@ export class AssignmentSyncService {
     if (!test) return skip('test not found');
     if (!test.syncToDevrev) return skip('test flag syncToDevrev is off');
     if (test.type !== TestType.PLAIN) return skip(`test type ${test.type} is not synced`);
+
+    const kind = syncKind(test);
+    if (kind === 'survey') return this.surveys.syncLearnerTest(userId, test);
+    if (kind === 'none') {
+      return skip(`context ${test.contextType}${test.contextId ? ' for one pathway or event' : ''} is not synced`);
+    }
 
     const context = await this.contexts.getContext(testId, test.tenantId, test.organisationId);
     if (!context) return skip('no cohort context for this test');

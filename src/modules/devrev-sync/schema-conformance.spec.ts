@@ -8,6 +8,7 @@ import {
 } from './assignment-payloads';
 import { FieldMap } from './devrev-fields';
 import { cohortKeys, enrollmentKeys } from './devrev-keys';
+import { buildSurveyPayloads, SurveySource, withSubmissionRef } from './survey-payloads';
 
 /**
  * Every field each builder can send, checked against the final DevRev schemas
@@ -205,5 +206,52 @@ describe('DevRev schema conformance', () => {
       'submitted: expected a boolean, got string',
       'submitted_at: expected an ISO timestamp, got 2026-01-01',
     ]);
+  });
+
+  describe('ELP survey', () => {
+    const submissionSchema = schema('elp_survey_submission');
+    const answerSchema = schema('elp_survey_answer');
+    const SUBMISSION_ID = 'don:core:dvrv-us-1:devo/1:custom_object/elp_survey_submission/1';
+    const q = (questionId: string, number: number, type: string) => ({
+      questionId, number, text: `Q ${number}`, type, isTopLevel: true, archived: false, synced: true,
+    });
+    const a = (questionId: string, answer: unknown): AnswerSource => ({
+      questionId, answer: JSON.stringify(answer), aiScore: null, aiFeedback: null, aiReviewStatus: null, aiGeneratedAt: null,
+    });
+    const source: SurveySource = {
+      testId: 't1',
+      testTitle: 'ELP Survey 2026 H1',
+      questions: [q('q1', 1, 'mcq'), q('q2', 2, 'checkbox'), q('q3', 3, 'rating'), q('q4', 4, 'subjective'), q('q5', 5, 'file')],
+      attempt: { attemptId: 'a1', userId: 'u1', status: 'S', submittedAt: new Date('2026-11-20T10:00:00Z') },
+      answers: [
+        a('q1', { selectedOptionIds: ['o1'] }),
+        a('q2', { selectedOptionIds: ['o2', 'o3'] }),
+        a('q3', { selectedOptionIds: ['o4'] }),
+        a('q4', { text: 'Started a business' }),
+        a('q5', { file: 'https://bucket/f.pdf' }),
+      ],
+      optionTexts: new Map([['o1', 'Employed'], ['o2', 'Mentoring'], ['o3', 'Training'], ['o4', '4']]),
+    };
+    const { submission, answers } = buildSurveyPayloads(source, refs.revUserId);
+    const answerFields = answers.map((d) => withSubmissionRef(d, SUBMISSION_ID));
+
+    it('elp_survey_submission: every field fits the schema, and every field is sent', () => {
+      expect(violations(submission.fields, submissionSchema)).toEqual([]);
+      const sent = Object.keys(submission.fields).filter((k) => submission.fields[k] !== undefined);
+      expect(submissionSchema.fields.map((f) => f.name).filter((n) => !sent.includes(n))).toEqual([]);
+    });
+
+    it('elp_survey_answer: every field fits the schema; each schema field is sent for some question type', () => {
+      expect(answerFields.length).toBe(5);
+      for (const fields of answerFields) expect(violations(fields, answerSchema)).toEqual([]);
+      const sent = new Set(answerFields.flatMap((f) => Object.keys(f).filter((k) => f[k] !== undefined)));
+      expect(answerSchema.fields.map((f) => f.name).filter((n) => !sent.has(n))).toEqual([]);
+    });
+
+    it('references point at the right record types', () => {
+      const idTypes = (s: Schema, name: string) => s.fields.find((f) => f.name === name)?.id_type;
+      expect(idTypes(submissionSchema, 'rev_user')).toEqual(['revu']);
+      expect(idTypes(answerSchema, 'elp_survey_submission')).toEqual(['custom_object.elp_survey_submission']);
+    });
   });
 });

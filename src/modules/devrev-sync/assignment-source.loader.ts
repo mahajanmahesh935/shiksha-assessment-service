@@ -18,7 +18,16 @@ import {
 /** The test fields the sync needs. */
 export type SyncTest = Pick<
   Test,
-  'testId' | 'title' | 'type' | 'status' | 'syncToDevrev' | 'tenantId' | 'organisationId' | 'gradingType'
+    | 'testId'
+  | 'title'
+  | 'type'
+  | 'status'
+  | 'syncToDevrev'
+  | 'tenantId'
+  | 'organisationId'
+  | 'gradingType'
+  | 'contextType'
+  | 'contextId'
 >;
 
 interface LinkRow {
@@ -32,6 +41,7 @@ interface LinkRow {
   sectionStatus: string | null;
   questionText: string | null;
   questionStatus: string | null;
+  questionType: string | null;
   parentId: string | null;
 }
 
@@ -54,7 +64,18 @@ export class AssignmentSourceLoader {
   loadTest(testId: string): Promise<SyncTest | null> {
     return this.testRepository.findOne({
       where: { testId },
-      select: ['testId', 'title', 'type', 'status', 'syncToDevrev', 'tenantId', 'organisationId', 'gradingType'],
+      select: [
+        'testId',
+        'title',
+        'type',
+        'status',
+        'syncToDevrev',
+        'tenantId',
+        'organisationId',
+        'gradingType',
+        'contextType',
+        'contextId',
+      ],
     });
   }
 
@@ -105,6 +126,7 @@ export class AssignmentSourceLoader {
         questionId: link.questionId,
         number: link.devrevQuestionNumber,
         text: link.questionText ?? '',
+        type: link.questionType ?? undefined,
         isTopLevel: !parent,
         archived:
           link.questionStatus === QuestionStatus.ARCHIVED || link.sectionStatus === SectionStatus.ARCHIVED,
@@ -139,6 +161,21 @@ export class AssignmentSourceLoader {
       aiReviewStatus: a.aiReviewStatus,
       aiGeneratedAt: a.aiGeneratedAt,
     }));
+  }
+
+  /**
+   * Option texts by option ID for the given questions, so survey answers can
+   * be sent as the options the learner picked instead of their IDs.
+   */
+  async loadOptionTexts(questionIds: string[]): Promise<Map<string, string>> {
+    if (questionIds.length === 0) return new Map();
+    const rows = await this.dataSource
+      .createQueryBuilder()
+      .select(['o."questionOptionId" AS "id"', 'o."text" AS "text"'])
+      .from('questionOptions', 'o')
+      .where('o."questionId" IN (:...questionIds)', { questionIds })
+      .getRawMany<{ id: string; text: string | null }>();
+    return new Map(rows.map((r) => [r.id, (r.text ?? '').trim()]));
   }
 
   /** The test's syncToDevrev flag, or null if the test doesn't exist. */
@@ -184,6 +221,7 @@ export class AssignmentSourceLoader {
         's.status AS "sectionStatus"',
         'q.text AS "questionText"',
         'q.status AS "questionStatus"',
+        'q.type AS "questionType"',
         'q.parentId AS "parentId"',
       ])
       .where('tq.testId = :testId', { testId })

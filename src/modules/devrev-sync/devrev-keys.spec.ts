@@ -4,6 +4,8 @@ import {
   enrollmentKeys,
   responseKeys,
   revUserKeys,
+  surveyAnswerKeys,
+  surveySubmissionKeys,
 } from './devrev-keys';
 
 /**
@@ -34,5 +36,10 @@ describe('devrev keys', () => {
       externalId: 'u-1:c-1:t-1:Q4',
       uniqueKey: 'ARSP:u-1:c-1:t-1:Q4',
     });
+  });
+
+  it('elp_survey_submission: ELSB:{userId}:{testId}; elp_survey_answer: ELSA:{userId}:{testId}:Q{n}', () => {
+    expect(surveySubmissionKeys(user, test)).toEqual({ externalId: 'u-1:t-1', uniqueKey: 'ELSB:u-1:t-1' });
+    expect(surveyAnswerKeys(user, test, 3)).toEqual({ externalId: 'u-1:t-1:Q3', uniqueKey: 'ELSA:u-1:t-1:Q3' });
   });
 });

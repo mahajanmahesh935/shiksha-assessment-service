@@ -1,0 +1,102 @@
+{
+  "type": "tenant_fragment",
+  "description": "WHAT IT IS: One ELP learner's submission of one ELP survey form, including forms still in draft. One record = one learner × one survey form. Each 6-monthly round is a separate form, so a learner has one record per round they started. Survey forms are the same for all ELP learners, whatever their pathway. WHAT IT ANSWERS: Which learners started or submitted an ELP survey; response rates per form; when learners submitted. WHERE IT COMES FROM: Assessment Service (survey forms are tests with context PATHWAY and no specific pathway), synced when the learner starts, saves or submits the form. Only forms flagged for DevRev sync are synced. ELP is not cohort-based, so these records have no cohort. HOW IT IS IDENTIFIED AND LINKED: external_id = {aspire_user_id}:{form_id}. Belongs to one learner (rev_user). Has many ELP Survey Answers. To break results down by pathway, join through the learner (rev_user) to ELP Pathway. HOW TO REPORT ON IT: Use submitted = true for completed surveys. Group by form_name to compare rounds. WHAT NOT TO DO: Don't use this for ALP assignments; use ALP Assignment. Don't treat answers on unsubmitted forms as final; they can change. Don't confuse with ELP Survey Response, which holds the typed fields of the ELP longitudinal survey.",
+  "leaf_type": "elp_survey_submission",
+  "leaf_type_display_name": "ELP Survey Submission",
+  "is_custom_leaf_type": true,
+  "id_prefix": "ELSB",
+  "fields": [
+    {
+      "name": "rev_user",
+      "field_type": "id",
+      "id_type": [
+        "revu"
+      ],
+      "is_filterable": true,
+      "description": "The learner who filled in this survey (Rev User).",
+      "ui": {
+        "display_name": "Learner (Rev User)",
+        "group_name": "Keys"
+      }
+    },
+    {
+      "name": "external_id",
+      "field_type": "tokens",
+      "description": "Lookup key for sync: {aspire_user_id}:{form_id}. Unique per learner per survey form.",
+      "is_filterable": true,
+      "ui": {
+        "display_name": "External ID",
+        "group_name": "Keys"
+      }
+    },
+    {
+      "name": "aspire_user_id",
+      "field_type": "tokens",
+      "is_filterable": true,
+      "ui": {
+        "display_name": "Aspire User ID",
+        "group_name": "Keys"
+      },
+      "description": "Aspire user ID (UUID) of the learner."
+    },
+    {
+      "name": "form_id",
+      "field_type": "tokens",
+      "is_filterable": true,
+      "ui": {
+        "display_name": "Form ID",
+        "group_name": "Survey"
+      },
+      "description": "Assessment Service test ID (UUID) of the survey form. Each 6-monthly round is a separate form."
+    },
+    {
+      "name": "form_name",
+      "field_type": "tokens",
+      "is_filterable": true,
+      "ui": {
+        "display_name": "Form Name",
+        "group_name": "Survey"
+      },
+      "description": "Title of the survey form as shown to learners. Use to tell rounds apart."
+    },
+    {
+      "name": "question_count",
+      "field_type": "int",
+      "ui": {
+        "display_name": "Questions",
+        "group_name": "Survey"
+      },
+      "description": "Number of questions in the form that are synced to DevRev."
+    },
+    {
+      "name": "questions_answered",
+      "field_type": "int",
+      "ui": {
+        "display_name": "Questions Answered",
+        "group_name": "Survey"
+      },
+      "description": "Number of synced questions the learner has answered."
+    },
+    {
+      "name": "submitted",
+      "field_type": "bool",
+      "is_filterable": true,
+      "ui": {
+        "display_name": "Submitted",
+        "group_name": "Survey"
+      },
+      "description": "True once the learner has submitted the form. False while it is a draft."
+    },
+    {
+      "name": "submitted_at",
+      "field_type": "timestamp",
+      "is_filterable": true,
+      "ui": {
+        "display_name": "Submitted At",
+        "group_name": "Survey"
+      },
+      "description": "When the learner submitted the form. Empty while it is a draft."
+    }
+  ],
+  "deleted_fields": []
+}
