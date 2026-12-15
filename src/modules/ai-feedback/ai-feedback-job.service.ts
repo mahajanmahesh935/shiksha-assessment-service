@@ -234,6 +234,8 @@ export class AiFeedbackJobService implements OnModuleInit {
         aiReviewStatus: AI_REVIEW_STATUS_COMPLETED,
         aiModel: this.devRevService.configuredAgentId,
         aiPromptVersion: this.devRevService.promptVersion,
+        // New feedback replaces the old one, so any thumbs up/down given on it no longer applies
+        feedbackRating: null,
       });
 
       this.logger.log(
