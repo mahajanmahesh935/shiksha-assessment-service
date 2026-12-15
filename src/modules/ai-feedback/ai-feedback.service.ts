@@ -2,7 +2,7 @@ import { Injectable, Logger, NotFoundException, Inject } from '@nestjs/common';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Cache } from 'cache-manager';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import axios from 'axios';
 import {
   TestUserAnswerAIFeedbackJob,
@@ -258,12 +258,24 @@ export class AiFeedbackService {
       throw new NotFoundException(`No answers found for attempt ${attemptId}`);
     }
 
+    const questionIds = [...new Set(answers.map((a) => a.questionId))];
+    const questions = await this.questionRepository.find({
+      where: {
+        questionId: In(questionIds),
+        tenantId: authContext.tenantId,
+        organisationId: authContext.organisationId,
+      },
+      select: ['questionId', 'text'],
+    });
+    const questionTitleById = new Map(questions.map((q) => [q.questionId, q.text]));
+
     return {
       attemptId,
       feedbackViewed: attempt?.feedbackViewed ?? false,
       answers: answers.map((a) => ({
         attemptAnsId: a.attemptAnsId,
         questionId: a.questionId,
+        questionTitle: questionTitleById.get(a.questionId) ?? null,
         answer: a.answer,
         aiScore: a.aiScore,
         aiFeedback: a.aiFeedback,

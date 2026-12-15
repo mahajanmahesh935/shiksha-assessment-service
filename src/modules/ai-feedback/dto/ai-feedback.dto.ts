@@ -27,6 +27,9 @@ export class AiFeedbackAnswerDto {
   @ApiProperty()
   questionId: string;
 
+  @ApiProperty({ nullable: true, description: 'Question title (question text)' })
+  questionTitle: string | null;
+
   @ApiProperty()
   answer: string;
 
