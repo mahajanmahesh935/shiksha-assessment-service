@@ -7,7 +7,7 @@ import {
   buildAssignmentPayloads,
   feedbackHeadline,
   formatAnswerFeedback,
-  normalisedScore,
+  aiScoreOf,
   withAssignmentRef,
 } from './assignment-payloads';
 
@@ -87,7 +87,7 @@ describe('alp_assignment / alp_assignment_response payloads', () => {
       questions_answered: 2,
       submitted: true,
       submitted_at: '2026-11-20T10:00:00.000Z',
-      ai_score: 7.5, // (7.5 + 7.5) / 2
+      ai_score: 9, // 6 + 3
       ai_feedback: 'Q1: Strong, specific goal\nQ2: Good motivation',
     });
     // Clones keep no link to their source test, so there is no code to send.
@@ -108,7 +108,7 @@ describe('alp_assignment / alp_assignment_response payloads', () => {
       question_number: 1,
       question_text: 'What is your goal?',
       answer: 'Become a team lead',
-      ai_score: 7.5,
+      ai_score: 6,
       ai_feedback:
         '**Strong, specific goal**\n\n**Strengths**\n- Clear goal: Specific and measurable\n\n' +
         '**Growth areas**\n- Timeline: Add dates (Set a deadline)\n\n**Next steps**\nShare it with your mentor',
@@ -123,8 +123,8 @@ describe('alp_assignment / alp_assignment_response payloads', () => {
     expect(responses.find((r) => r.questionId === 'q3')).toBeUndefined();
     expect(assignment.fields.question_count).toBe(3);
     expect(assignment.fields.questions_answered).toBe(2);
-    // Q3's 1/10 would pull the average down to 5.3 if it were counted.
-    expect(assignment.fields.ai_score).toBe(7.5);
+    // Q3's 1 would make the total 10 if it were counted.
+    expect(assignment.fields.ai_score).toBe(9);
     // Q4 keeps number 4; there is no Q3.
     const withQ4 = buildAssignmentPayloads(
       source({ answers: [...source().answers, answer('q4', 'Talk to my manager')] }),
@@ -163,7 +163,7 @@ describe('alp_assignment / alp_assignment_response payloads', () => {
     expect(assignment.fields.questions_answered).toBe(1);
     expect(responses.map((r) => r.number)).toEqual([1]);
     // Every answered synced question is reviewed, so the overall score is sent.
-    expect(assignment.fields.ai_score).toBe(7.5);
+    expect(assignment.fields.ai_score).toBe(6);
   });
 
   it('a partly scored submission: no overall AI fields; scored answers still carry theirs', () => {
@@ -176,7 +176,7 @@ describe('alp_assignment / alp_assignment_response payloads', () => {
     const { assignment, responses } = buildAssignmentPayloads(partly, refs);
     expect(assignment.fields.ai_score).toBeUndefined();
     expect(assignment.fields.ai_feedback).toBeUndefined();
-    expect(responses[0].fields.ai_score).toBe(7.5);
+    expect(responses[0].fields.ai_score).toBe(6);
     expect(responses[0].fields.ai_feedback).toContain('Strong');
     expect(responses[1].fields.ai_score).toBeUndefined();
     expect(responses[1].fields.ai_feedback).toBeUndefined();
@@ -254,19 +254,25 @@ describe('value helpers', () => {
     );
     expect(answerText(JSON.stringify('plain'))).toBe('plain');
     expect(answerText('not json')).toBe('not json');
-    expect(answerText(JSON.stringify({ selectedOptionIds: ['o1'] }))).toBe('{"selectedOptionIds":["o1"]}');
+    const options = new Map([['o1', 'Yes'], ['o2', 'Sometimes']]);
+    expect(answerText(JSON.stringify({ selectedOptionIds: ['o1'] }), options)).toBe('Yes');
+    expect(answerText(JSON.stringify({ selectedOptionIds: ['o1', 'o2'] }), options)).toBe('Yes, Sometimes');
+    // An option that no longer exists falls back to its ID.
+    expect(answerText(JSON.stringify({ selectedOptionIds: ['o1', 'gone'] }), options)).toBe('Yes, gone');
+    expect(answerText(JSON.stringify({ selectedOptionIds: [] }), options)).toBe('');
     expect(answerText(JSON.stringify({ text: '' }))).toBe('');
     expect(answerText(null)).toBe('');
   });
 
-  it('normalisedScore maps x/y to 0-10 and treats a missing scale as no score', () => {
+  it('aiScoreOf returns the stored score as is and treats a missing scale as no score', () => {
     const a = (aiScore: any, maxScore: any) => ({ aiScore, aiFeedback: { maxScore } }) as unknown as AnswerSource;
-    expect(normalisedScore(a(6, 8))).toBe(7.5);
-    expect(normalisedScore(a('14.00', 15))).toBe(9.3);
-    expect(normalisedScore(a(12, 10))).toBe(10);
-    expect(normalisedScore(a(0, 0))).toBeUndefined();
-    expect(normalisedScore(a(5, undefined))).toBeUndefined();
-    expect(normalisedScore(a(null, 10))).toBeUndefined();
+    expect(aiScoreOf(a(6, 8))).toBe(6);
+    expect(aiScoreOf(a('14.00', 15))).toBe(14);
+    expect(aiScoreOf(a(12, 10))).toBe(12);
+    expect(aiScoreOf(a(0, 8))).toBe(0);
+    expect(aiScoreOf(a(0, 0))).toBeUndefined();
+    expect(aiScoreOf(a(5, undefined))).toBeUndefined();
+    expect(aiScoreOf(a(null, 10))).toBeUndefined();
   });
 
   it('feedbackHeadline falls back to the first line of an unstructured reply', () => {
