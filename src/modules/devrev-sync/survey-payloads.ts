@@ -132,7 +132,7 @@ export function surveyAnswerValue(
     }
   }
 
-  return { questionType, text: answerText(raw) };
+  return { questionType, text: answerText(raw, optionTexts) };
 }
 
 /**

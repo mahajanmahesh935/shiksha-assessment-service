@@ -42,6 +42,7 @@ function setup(
           ? { attemptId: 'a1', userId: 'u1', status: 'I', submittedAt: null }
           : opts.attempt,
       ),
+    loadOptionTexts: jest.fn().mockResolvedValue(new Map()),
     loadAnswers: jest.fn().mockResolvedValue([
       { questionId: 'q1', answer: '{"text":"one"}', aiScore: null, aiFeedback: null, aiReviewStatus: null, aiGeneratedAt: null },
       { questionId: 'q2', answer: '{"text":"two"}', aiScore: null, aiFeedback: null, aiReviewStatus: null, aiGeneratedAt: null },

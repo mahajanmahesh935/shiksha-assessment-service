@@ -92,9 +92,11 @@ questions are excluded.
 - `assignment_code` is left out, because clones keep no link to their source test.
 - `question_count` and `questions_answered` count top-level, non-archived, synced questions.
 - `submitted_at` is left out for drafts.
-- `ai_score` = the mean of `aiScore / maxScore × 10`, to 1 decimal.
+- A response's `ai_score` is the stored `aiScore`, unchanged. The assignment's `ai_score` is
+  the sum of those scores, to 1 decimal.
 - A response's `answer` is the parsed `.text`, falling back to the raw value. File answers
-  send the stored file path.
+  send the stored file path. Single and multiple choice answers send the picked options'
+  texts, comma-separated (an option's ID if the option no longer exists).
 - Never sent: `learner_profile`, `cohort`, `submission_text`, and `aspire_cohort` on responses.
 
 ## ELP survey forms

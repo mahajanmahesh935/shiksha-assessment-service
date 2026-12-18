@@ -19,8 +19,6 @@ import { assignmentKeys, responseKeys } from './devrev-keys';
 
 export const AI_REVIEW_COMPLETED = 'COMPLETED';
 export const ATTEMPT_SUBMITTED = 'S';
-/** DevRev's AI score scale: 0 to 10. */
-export const AI_SCORE_SCALE = 10;
 
 // ---------- sources ----------
 
@@ -68,6 +66,8 @@ export interface AssignmentSource {
   questions: QuestionSource[];
   attempt: AttemptSource;
   answers: AnswerSource[];
+  /** Option texts by option ID, so choice answers are sent as what was picked. */
+  optionTexts?: Map<string, string>;
 }
 
 /** DevRev IDs of the parents, resolved before the payloads are built. */
@@ -104,7 +104,10 @@ export function assignmentName(title: string): string {
  * The learner's answer as text: the parsed `.text`, a file answer's stored
  * path, a plain string, or else the raw stored value. Empty means unanswered.
  */
-export function answerText(raw: string | null | undefined): string {
+export function answerText(
+  raw: string | null | undefined,
+  optionTexts: Map<string, string> = new Map(),
+): string {
   if (raw === null || raw === undefined) return '';
   let parsed: any = raw;
   if (typeof raw === 'string') {
@@ -119,6 +122,13 @@ export function answerText(raw: string | null | undefined): string {
   if (parsed && typeof parsed === 'object') {
     if (typeof parsed.text === 'string') return parsed.text.trim();
     if (typeof parsed.file === 'string') return parsed.file.trim();
+    // Single/multiple choice store option IDs: send the options' texts (the ID if the option is gone).
+    if (Array.isArray(parsed.selectedOptionIds)) {
+      return parsed.selectedOptionIds
+        .filter((id: unknown): id is string => typeof id === 'string')
+        .map((id: string) => optionTexts.get(id) || id)
+        .join(', ');
+    }
   }
   return typeof raw === 'string' ? raw.trim() : JSON.stringify(raw);
 }
@@ -150,16 +160,16 @@ export function isReviewCurrent(answer: AnswerSource, attempt: AttemptSource): b
 }
 
 /**
- * aiScore on DevRev's 0-10 scale. The agent scores "x/y": aiScore is x and
- * aiFeedback.maxScore is y. No y (e.g. a markdown reply with no score, stored
+ * aiScore exactly as stored (the agent scores "x/y": aiScore is x and
+ * aiFeedback.maxScore is y). No y (e.g. a markdown reply with no score, stored
  * as 0/0) means no score, not zero.
  */
-export function normalisedScore(answer: AnswerSource): number | undefined {
+export function aiScoreOf(answer: AnswerSource): number | undefined {
   const score = Number(answer.aiScore);
   const max = Number(answer.aiFeedback?.maxScore);
   if (answer.aiScore === null || answer.aiScore === undefined || !Number.isFinite(score)) return undefined;
   if (!Number.isFinite(max) || max <= 0) return undefined;
-  return round1(Math.min(Math.max((score / max) * AI_SCORE_SCALE, 0), AI_SCORE_SCALE));
+  return score;
 }
 
 /** One line for the overall feedback: the headline, or the first line of the feedback. */
@@ -282,7 +292,7 @@ export function buildAssignmentPayloads(
   const syncedById = new Map(synced.map((q) => [q.questionId, q]));
 
   const answered = source.answers
-    .map((a) => ({ answer: a, question: syncedById.get(a.questionId), text: answerText(a.answer) }))
+    .map((a) => ({ answer: a, question: syncedById.get(a.questionId), text: answerText(a.answer, source.optionTexts) }))
     .filter(
       (x): x is { answer: AnswerSource; question: QuestionSource; text: string } =>
         !!x.question && x.text !== '',
@@ -291,7 +301,7 @@ export function buildAssignmentPayloads(
 
   const reviewed = answered.filter((x) => isReviewCurrent(x.answer, attempt));
   const allReviewed = submitted && answered.length > 0 && reviewed.length === answered.length;
-  const scores = reviewed.map((x) => normalisedScore(x.answer));
+  const scores = reviewed.map((x) => aiScoreOf(x.answer));
   const allScored = allReviewed && scores.every((s) => s !== undefined);
 
   const keys = assignmentKeys(userId, source.cohortId, source.testId);
@@ -311,7 +321,7 @@ export function buildAssignmentPayloads(
     submitted,
     submitted_at: submitted ? toTimestamp(attempt.submittedAt) : undefined,
     ai_score: allScored
-      ? round1((scores as number[]).reduce((sum, s) => sum + s, 0) / scores.length)
+      ? round1((scores as number[]).reduce((sum, s) => sum + s, 0))
       : undefined,
     ai_feedback: allReviewed
       ? reviewed
@@ -341,7 +351,7 @@ export function buildAssignmentPayloads(
         question_number: question.number,
         question_text: question.text || undefined,
         answer: text,
-        ai_score: current ? normalisedScore(answer) : undefined,
+        ai_score: current ? aiScoreOf(answer) : undefined,
         ai_feedback: current ? formatAnswerFeedback(answer.aiFeedback) : undefined,
       },
     };

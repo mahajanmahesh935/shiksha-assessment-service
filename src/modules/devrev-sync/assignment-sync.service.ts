@@ -88,6 +88,9 @@ export class AssignmentSyncService {
       this.loader.loadQuestions(test),
       this.loader.loadAnswers(attempt.attemptId),
     ]);
+    const optionTexts = await this.loader.loadOptionTexts(
+      questions.filter((q) => q.synced).map((q) => q.questionId),
+    );
 
     const cohortId = context.cohortId;
     let refs;
@@ -120,6 +123,7 @@ export class AssignmentSyncService {
         questions,
         attempt,
         answers,
+        optionTexts,
       },
       refs,
     );
