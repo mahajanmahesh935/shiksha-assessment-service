@@ -1,7 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { AssignmentSourceLoader, SyncTest } from './assignment-source.loader';
 import { DevRevRecordService, ParentMissingError } from './devrev-record.service';
-import { surveySubmissionKeys } from './devrev-keys';
 import { DevRevLeafType } from './entities/devrev-sync.entity';
 import { buildSurveyPayloads, withSubmissionRef } from './survey-payloads';
 
@@ -54,14 +53,12 @@ export class SurveySyncService {
     try {
       revUserId = await this.records.resolveRevUser(userId);
     } catch (error) {
+      // No Rev User yet: the user service creates it. Skip without a FAILED
+      // row or a retry; a backfill or the learner's next change syncs it.
       if (error instanceof ParentMissingError) {
-        await this.records.markWaiting(
-          DevRevLeafType.ELP_SURVEY_SUBMISSION,
-          surveySubmissionKeys(userId, testId).externalId,
-          userId,
-          { cohortId: null, testId },
-          `waiting for parent: ${error.message}`,
-        );
+        const reason = `waiting for ${error.message}`;
+        this.logger.log(`asmt:${userId}:${testId} skipped: ${reason}`);
+        return { status: 'skipped', reason };
       }
       throw error;
     }

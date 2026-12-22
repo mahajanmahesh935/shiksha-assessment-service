@@ -224,21 +224,6 @@ export class DevRevRecordService {
     });
   }
 
-  /** Records that a record could not be written yet, for /status and retry-failed. */
-  async markWaiting(
-    leafType: DevRevLeafType,
-    externalId: string,
-    userId: string,
-    refs: { cohortId: string | null; testId: string | null },
-    reason: string,
-  ): Promise<void> {
-    const row = await this.findOrNewRow(leafType, externalId, userId, { ...refs, questionId: null });
-    row.status = DevRevSyncStatus.FAILED;
-    row.attempts = (row.attempts ?? 0) + 1;
-    row.lastError = reason.slice(0, 2000);
-    await this.syncRepository.save(row);
-  }
-
   /**
    * Clears the stored payload hashes of a test's records (one learner's, or
    * everyone's), so the next sync re-sends them in full.

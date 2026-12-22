@@ -37,7 +37,6 @@ function setup(opts: { attempt?: any; parentMissing?: boolean } = {}) {
       return 'don:revu';
     }),
     resolveCohort: jest.fn(),
-    markWaiting: jest.fn(),
     upsertCustomObject: jest.fn(async (input: any) => {
       calls.push(input.leafType);
       return { devrevId: input.leafType === 'elp_survey_submission' ? 'don:sub' : 'don:ans', unchanged: false };
@@ -70,16 +69,10 @@ describe('SurveySyncService', () => {
     expect(records.upsertCustomObject).not.toHaveBeenCalled();
   });
 
-  it('a missing Rev User marks the submission as waiting and rethrows for a retry', async () => {
+  it('a missing Rev User skips the submission: nothing written, no FAILED row, no retry', async () => {
     const { service, records } = setup({ parentMissing: true });
-    await expect(service.syncLearnerTest('u1', test)).rejects.toBeInstanceOf(ParentMissingError);
-    expect(records.markWaiting).toHaveBeenCalledWith(
-      'elp_survey_submission',
-      'u1:t1',
-      'u1',
-      { cohortId: null, testId: 't1' },
-      expect.stringMatching(/waiting for parent/),
-    );
+    const out = await service.syncLearnerTest('u1', test);
+    expect(out).toEqual({ status: 'skipped', reason: expect.stringMatching(/^waiting for /) });
     expect(records.upsertCustomObject).not.toHaveBeenCalled();
   });
 });

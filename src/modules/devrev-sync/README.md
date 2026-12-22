@@ -71,8 +71,11 @@ Hooks only queue work. They are never awaited and never throw into the learner's
    - `aspire_cohort` by `tnt__external_id = cohortId`;
    - `alp_enrollment` by `{userId}:{cohortId}`.
 
-   The user service syncs these first. If one is missing, the job retries with backoff. With
-   `DEVREV_SYNC_CREATE_PARENTS=true` it creates missing parents with key fields only.
+   The user service syncs these first. If one is missing, the test is skipped: no row, no
+   failed job, no retry. The job ends as `skipped` with the reason (`waiting for …`). After
+   the user service's backfill, run this service's backfill (or the learner's next change
+   syncs it). With `DEVREV_SYNC_CREATE_PARENTS=true` it creates missing parents with key
+   fields only.
 4. Upsert the assignment, then one response per answered, synced question. A payload whose
    hash hasn't changed is skipped.
 
@@ -173,7 +176,8 @@ Every endpoint except `status` answers 409 while the sync isn't running.
 | 429 | Waits for `Retry-After` (or 30 s) without using up an attempt. |
 | 5xx and network errors | Two in-place retries, then job backoff 5 s · 2ⁿ, up to `MAX_ATTEMPTS`. |
 | Schema errors (`field_not_in_schema`, `invalid_enum_value`, …) and other 4xx | Fail at once and mark the record `REJECTED`. |
-| Missing parent, LMS unavailable | Retried with backoff. |
+| Missing parent | Skipped (`waiting for …`), not retried. Run a backfill once the user service has synced. |
+| LMS unavailable | Retried with backoff. |
 
 ## Privacy
 

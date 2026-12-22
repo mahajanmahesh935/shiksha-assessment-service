@@ -4,7 +4,6 @@ import { AssignmentSourceLoader } from './assignment-source.loader';
 import { buildAssignmentPayloads, withAssignmentRef } from './assignment-payloads';
 import { DevRevRecordService, ParentMissingError } from './devrev-record.service';
 import { DevRevSyncConfig } from './devrev-sync.config';
-import { assignmentKeys } from './devrev-keys';
 import { DevRevLeafType } from './entities/devrev-sync.entity';
 import { TestContextProvider } from './test-context.provider';
 import { SurveySyncOutcome, SurveySyncService } from './survey-sync.service';
@@ -41,9 +40,12 @@ export type SyncOutcome =
  * are handed to SurveySyncService (see syncKind). Reads current state
  * every time, so repeated or late jobs converge on the same result.
  *
+ * A parent the user service hasn't created yet (ParentMissingError) is a
+ * skip, not a failure: no FAILED row, no retry. The next backfill, or the
+ * learner's next change, syncs the test once the parent exists.
+ *
  * Errors are thrown for the queue: DevRevApiError (retryable or not),
- * ParentMissingError and TestContextUnavailableError (retryable), database
- * errors (retryable).
+ * TestContextUnavailableError (retryable), database errors (retryable).
  */
 @Injectable()
 export class AssignmentSyncService {
@@ -100,16 +102,7 @@ export class AssignmentSyncService {
       const enrollmentDevrevId = await this.records.resolveEnrollment(userId, cohortId, revUserId, cohortDevrevId);
       refs = { revUserId, cohortDevrevId, enrollmentDevrevId };
     } catch (error) {
-      if (error instanceof ParentMissingError) {
-        // Visible in /status and picked up by cron/retry-failed.
-        await this.records.markWaiting(
-          DevRevLeafType.ALP_ASSIGNMENT,
-          assignmentKeys(userId, cohortId, testId).externalId,
-          userId,
-          { cohortId, testId },
-          `waiting for parent: ${error.message}`,
-        );
-      }
+      if (error instanceof ParentMissingError) return skip(`waiting for ${error.message}`);
       throw error;
     }
 

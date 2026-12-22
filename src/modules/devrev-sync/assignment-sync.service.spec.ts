@@ -57,7 +57,6 @@ function setup(
     }),
     resolveCohort: jest.fn(async () => (calls.push('cohort'), 'don:coh')),
     resolveEnrollment: jest.fn(async () => (calls.push('enrollment'), 'don:enr')),
-    markWaiting: jest.fn(),
     upsertCustomObject: jest.fn(async (input: any) => {
       calls.push(input.leafType);
       return { devrevId: input.leafType === 'alp_assignment' ? 'don:asgn' : 'don:rsp', unchanged: false };
@@ -118,16 +117,10 @@ describe('AssignmentSyncService', () => {
     expect(records.upsertCustomObject).not.toHaveBeenCalled();
   });
 
-  it('a missing parent marks the assignment as waiting and rethrows for a retry', async () => {
+  it('a missing parent skips the test: nothing written, no FAILED row, no retry', async () => {
     const { service, records } = setup({ parentMissing: true });
-    await expect(service.syncLearnerTest('u1', 't1')).rejects.toBeInstanceOf(ParentMissingError);
-    expect(records.markWaiting).toHaveBeenCalledWith(
-      'alp_assignment',
-      'u1:c1:t1',
-      'u1',
-      { cohortId: 'c1', testId: 't1' },
-      expect.stringMatching(/waiting for parent/),
-    );
+    const out = await service.syncLearnerTest('u1', 't1');
+    expect(out).toEqual({ status: 'skipped', reason: expect.stringMatching(/^waiting for /) });
     expect(records.upsertCustomObject).not.toHaveBeenCalled();
   });
 
